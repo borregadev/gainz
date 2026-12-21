@@ -44,7 +44,17 @@
       background-color: var(--bg);
       color: var(--text);
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      overflow-x: hidden;
+    }
+
+    * {
+      scrollbar-width: none; /* Firefox */
+      -ms-overflow-style: none; /* IE and Edge */
+    }
+
+    *::-webkit-scrollbar {
+      display: none; /* Chrome, Safari, Opera */
+      width: 0;
+      height: 0;
     }
 
     body::selection, body *::selection {
@@ -75,6 +85,7 @@
     .app-shell {
       position: relative;
       min-height: 100vh;
+      overflow-x: hidden;
       padding-bottom: 6.5rem;
     }
 
@@ -1659,8 +1670,7 @@
       function formatShortTimer(sec) {
         const m = Math.floor(sec / 60);
         const s = sec % 60;
-        if (m && s) return `${m}m ${s}s`;
-        return m ? `${m}m` : `${s}s`;
+        return `${m}m ${String(s).padStart(2, '0')}s`;
       }
 
       function formatUkDate(dateKey) {
@@ -2441,7 +2451,13 @@
           main.appendChild(daysStack);
         } else if (state.mainTab === 'workout') {
           if (!isSessionActive) {
-            main.appendChild(el('button', { type: 'button', className: 'back-btn neu-btn', onClick: () => setMainTab('days') }, [ICONS.chevLeft(), el('span', { textContent: 'All Days' })]));
+            main.appendChild(el('button', {
+              type: 'button',
+              className: 'icon-btn-sq neu-inset',
+              'aria-label': 'Back to All Days',
+              title: 'Back to All Days',
+              onClick: () => setMainTab('days'),
+            }, [ICONS.chevLeft()]));
 
             const dayTitle = selectedDay.title.split(':')[1]?.trim() || selectedDay.title;
             main.appendChild(el('div', { className: 'neu-card preview-card stack-md' }, [
@@ -2458,7 +2474,7 @@
                   el('h3', { className: 'ex-name', textContent: ex.name }),
                   el('p', { className: 'ex-reps', textContent: `${ex.sets} sets × ${ex.reps} reps` }),
                 ]),
-                el('span', { className: 'timer-chip neu-inset' }, [ICONS.clock(), el('span', { textContent: formatShortTimer(getTimerSec(ex)) })]),
+                el('span', { className: 'timer-chip neu-inset tabular-nums' }, [ICONS.clock(), el('span', { textContent: formatShortTimer(getTimerSec(ex)) })]),
               ]));
             });
           } else {
