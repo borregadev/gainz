@@ -778,7 +778,7 @@
       const firstWeekday = new Date(calYear, calMonth, 1).getDay();
       const restPct = rest.total > 0 ? Math.min(100, (restSec / rest.total) * 100) : 0;
 
-      // PWA Setup: Inject manifest, icons & listen for offline events
+      // Single-File PWA Setup: data: URI manifest, icons & inline Service Worker
       useEffect(() => {
         const icon192 = generatePwaIconDataUrl(192);
         const icon512 = generatePwaIconDataUrl(512);
@@ -787,7 +787,7 @@
           name: 'Gainz Workout Tracker',
           short_name: 'Gainz',
           description: 'Flat dark workout tracker and rest timer.',
-          start_url: window.location.href.split('#')[0],
+          start_url: '.',
           display: 'standalone',
           orientation: 'portrait',
           background_color: '#000000',
@@ -798,8 +798,7 @@
           ],
         };
 
-        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestDataUrl = `data:application/manifest+json;charset=utf-8,${encodeURIComponent(JSON.stringify(manifest))}`;
 
         const ensureTag = (selector, create) => {
           let el = document.head.querySelector(selector);
@@ -815,23 +814,32 @@
           l.rel = 'manifest';
           return l;
         });
-        manifestLink.href = manifestUrl;
+        manifestLink.href = manifestDataUrl;
 
         if (icon192) {
-          const appleIcon = ensureTag('link[rel="apple-touch-icon"]', () => {
+          ensureTag('link[rel="apple-touch-icon"]', () => {
             const l = document.createElement('link');
             l.rel = 'apple-touch-icon';
             return l;
-          });
-          appleIcon.href = icon192;
+          }).href = icon192;
 
-          const favicon = ensureTag('link[rel="icon"]', () => {
+          ensureTag('link[rel="icon"]', () => {
             const l = document.createElement('link');
             l.rel = 'icon';
             l.type = 'image/png';
             return l;
-          });
-          favicon.href = icon192;
+          }).href = icon192;
+        }
+
+        let swUrl = '';
+        if ('serviceWorker' in navigator && window.isSecureContext) {
+          const swCode = `
+            self.addEventListener('install', () => self.skipWaiting());
+            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request)));
+          `;
+          swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
+          navigator.serviceWorker.register(swUrl).catch(() => {});
         }
 
         const onOnline = () => setIsOffline(false);
@@ -841,7 +849,7 @@
         window.addEventListener('offline', onOffline);
 
         return () => {
-          if (manifestUrl) URL.revokeObjectURL(manifestUrl);
+          if (swUrl) URL.revokeObjectURL(swUrl);
           window.removeEventListener('online', onOnline);
           window.removeEventListener('offline', onOffline);
         };
