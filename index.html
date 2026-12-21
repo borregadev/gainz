@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#1b1e26" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="icon" type="image/png" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-title" content="Gainz" />
+  <link id="pwa-manifest" rel="manifest" href="data:application/manifest+json,%7B%7D" />
+  <link id="apple-icon" rel="apple-touch-icon" href="" />
+  <link id="fav-icon" rel="icon" type="image/png" href="" />
   <title>Gainz</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
@@ -33,6 +34,110 @@
       font-variant-numeric: tabular-nums;
     }
   </style>
+
+  <!-- Inline PWA bootstrap: generated PNG icons, inline manifest, and best-effort SW -->
+  <script>
+    (function initInlinePwa() {
+      function makeIconDataUrl(size) {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return '';
+
+          const grad = ctx.createLinearGradient(0, 0, size, size);
+          grad.addColorStop(0, '#ff66b2');
+          grad.addColorStop(1, '#ff1493');
+
+          ctx.fillStyle = '#1b1e26';
+          ctx.fillRect(0, 0, size, size);
+
+          const pad = size * 0.1;
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, size * 0.22);
+          } else {
+            ctx.rect(pad, pad, size - pad * 2, size - pad * 2);
+          }
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 ' + Math.round(size * 0.44) + 'px Inter, system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('G', size / 2, size / 2 + size * 0.03);
+          return canvas.toDataURL('image/png');
+        } catch (err) {
+          return '';
+        }
+      }
+
+      const icon192 = makeIconDataUrl(192);
+      const icon512 = makeIconDataUrl(512);
+
+      const appleLink = document.getElementById('apple-icon');
+      const favLink = document.getElementById('fav-icon');
+      if (icon192) {
+        if (appleLink) appleLink.href = icon192;
+        if (favLink) favLink.href = icon192;
+      }
+
+      const manifest = {
+        name: 'Gainz Workout Tracker',
+        short_name: 'Gainz',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#1b1e26',
+        theme_color: '#1b1e26',
+        icons: [
+          ...(icon192 ? [{ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' }] : []),
+          ...(icon512 ? [{ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] : []),
+        ],
+      };
+
+      const manifestEl = document.getElementById('pwa-manifest');
+      if (manifestEl) {
+        try {
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          manifestEl.href = URL.createObjectURL(blob);
+        } catch (err) {
+          manifestEl.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+        }
+      }
+
+      // Best-effort inline Service Worker (browsers often restrict blob: SWs for installability)
+      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+        const swCode = `
+          const CACHE = 'gainz-inline-v1';
+          self.addEventListener('install', (e) => {
+            e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./']).catch(() => {})));
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (e) => {
+            e.waitUntil(self.clients.claim());
+          });
+          self.addEventListener('fetch', (e) => {
+            if (e.request.method !== 'GET') return;
+            e.respondWith(
+              caches.match(e.request).then((cached) => cached || fetch(e.request).then((res) => {
+                const copy = res.clone();
+                caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+                return res;
+              }).catch(() => cached))
+            );
+          });
+        `;
+        try {
+          const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        } catch (err) {}
+      }
+    })();
+  </script>
 </head>
 <body class="bg-[#1b1e26] text-gray-200 selection:bg-pink-500 selection:text-white overflow-x-hidden">
   <div id="root"></div>
@@ -164,6 +269,9 @@
           </>
         }
       />
+    );
+    const DownloadIcon = () => (
+      <Icon size={18} d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
     );
 
     const DEFAULT_DAYS = [
@@ -331,6 +439,7 @@
       const [isOffline, setIsOffline] = useState(() =>
         typeof navigator !== 'undefined' ? !navigator.onLine : false
       );
+      const [installPrompt, setInstallPrompt] = useState(null);
 
       const allRoutines = [BUILT_IN_PLAN, ...(store.customRoutines || [])];
       const activeRoutine = allRoutines.find((r) => r.id === selectedRoutineId) || BUILT_IN_PLAN;
@@ -349,23 +458,35 @@
       };
 
       useEffect(() => {
-        try {
-          if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-            navigator.serviceWorker.register('sw.js').catch(() => {});
-          }
-        } catch {}
-
         const onOnline = () => setIsOffline(false);
         const onOffline = () => setIsOffline(true);
+        const onBeforeInstall = (e) => {
+          e.preventDefault();
+          setInstallPrompt(e);
+        };
+        const onInstalled = () => setInstallPrompt(null);
 
         window.addEventListener('online', onOnline);
         window.addEventListener('offline', onOffline);
+        window.addEventListener('beforeinstallprompt', onBeforeInstall);
+        window.addEventListener('appinstalled', onInstalled);
 
         return () => {
           window.removeEventListener('online', onOnline);
           window.removeEventListener('offline', onOffline);
+          window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+          window.removeEventListener('appinstalled', onInstalled);
         };
       }, []);
+
+      const triggerInstall = async () => {
+        if (!installPrompt) return;
+        installPrompt.prompt();
+        try {
+          await installPrompt.userChoice;
+        } catch {}
+        setInstallPrompt(null);
+      };
 
       useEffect(() => {
         if (mainTab === 'plans' || mainTab === 'days' || mainTab === 'workout') {
@@ -2115,6 +2236,19 @@
                     {weeklyGoal} {weeklyGoal === 1 ? 'day' : 'days'} / week
                   </div>
                 </div>
+
+                {installPrompt && (
+                  <div className="pt-2 border-t border-white/[0.06]">
+                    <button
+                      type="button"
+                      onClick={triggerInstall}
+                      className={`w-full min-h-[48px] px-5 rounded-2xl ${NEU_BTN} text-emerald-400 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer`}
+                    >
+                      <DownloadIcon />
+                      <span>Install App</span>
+                    </button>
+                  </div>
+                )}
 
                 <div className="pt-2 border-t border-white/[0.06]">
                   <button
