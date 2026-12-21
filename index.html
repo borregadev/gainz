@@ -2451,22 +2451,21 @@
           main.appendChild(daysStack);
         } else if (state.mainTab === 'workout') {
           if (!isSessionActive) {
-            main.appendChild(el('button', {
-              type: 'button',
-              className: 'icon-btn-sq neu-inset',
-              'aria-label': 'Back to All Days',
-              title: 'Back to All Days',
-              onClick: () => setMainTab('days'),
-            }, [ICONS.chevLeft()]));
-
             const dayTitle = selectedDay.title.split(':')[1]?.trim() || selectedDay.title;
-            main.appendChild(el('div', { className: 'neu-card preview-card stack-md' }, [
-              el('div', { className: 'preview-head' }, [
-                el('h2', { className: 'section-title', textContent: dayTitle }),
-                el('span', { className: 'preview-meta', textContent: `${selectedDay.exercises.length} exercises` }),
+            main.appendChild(el('div', { className: 'days-hero' }, [
+              el('div', { className: 'days-hero-top' }, [
+                el('button', {
+                  type: 'button',
+                  className: 'icon-btn-sq neu-inset',
+                  'aria-label': 'Back to All Days',
+                  title: 'Back to All Days',
+                  onClick: () => setMainTab('days'),
+                }, [ICONS.chevLeft()]),
               ]),
-              el('button', { type: 'button', className: 'start-btn', onClick: () => initiateStart(selectedDay.id) }, [ICONS.play(), el('span', { textContent: 'Start Workout' })]),
+              el('h2', { className: 'days-hero-title', textContent: dayTitle }),
             ]));
+
+            main.appendChild(el('button', { type: 'button', className: 'start-btn', onClick: () => initiateStart(selectedDay.id) }, [ICONS.play(), el('span', { textContent: 'Start Workout' })]));
 
             selectedDay.exercises.forEach((ex) => {
               main.appendChild(el('div', { className: 'neu-card ex-preview-card' }, [
