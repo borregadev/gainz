@@ -1,42 +1,51 @@
-const CACHE_NAME = 'gainz-pwa-v1';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icon.svg'
-];
+// Network first, cache as fallback: updates show up when online, the app still opens offline.
+const CACHE = 'gainz-v2';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
+  'icon-maskable-512.png', 'apple-touch-icon.png'];
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
-// Install: cache core app shell
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
-// Activate: clean up old caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('gainz-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Fetch: cache-first for same-origin app files, network fallback
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-          return response;
-        })
-        .catch(() => cached);
-    })
-  );
+  const { request } = event;
+  const url = new URL(request.url);
+  const isFont = FONT_HOSTS.includes(url.hostname);
+  if (request.method !== 'GET' || (url.origin !== self.location.origin && !isFont)) return;
+
+  const network = fetch(request, isFont ? undefined : { cache: 'no-cache' }).then(async (response) => {
+    if (response.ok || (isFont && response.type === 'opaque')) {
+      const copy = response.clone();
+      const cache = await caches.open(CACHE);
+      await cache.put(request, copy).catch(() => {});
+    }
+    return response;
+  });
+  event.waitUntil(network.catch(() => {}));
+
+  const cached = () => caches.match(request, { ignoreSearch: request.mode === 'navigate' })
+    .then((hit) => hit || (request.mode === 'navigate' ? caches.match('index.html') : undefined));
+
+  // Fonts rarely change, so use the saved copy first.
+  if (isFont) {
+    event.respondWith(cached().then((hit) => hit || network));
+    return;
+  }
+
+  // On a weak signal, fall back to the saved copy after 3 seconds.
+  const slow = new Promise((resolve) => setTimeout(resolve, 3000)).then(cached).then((hit) => hit || network);
+  event.respondWith(Promise.race([network, slow]).catch(() => cached().then((hit) => hit || Response.error())));
 });

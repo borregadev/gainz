@@ -8,9 +8,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gainz" />
-  <link id="pwa-manifest-link" rel="manifest" href="data:application/manifest+json,%7B%7D" />
-  <link id="pwa-apple-touch-icon" rel="apple-touch-icon" href="" />
-  <link id="fav-icon" rel="icon" type="image/png" href="" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
   <title>Gainz</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1412,96 +1412,13 @@
     }
   </style>
 
-  <!-- Progressive Web App (PWA) manifest, icons & service worker (adapted from index_2.html) -->
+  <!-- Progressive Web App: offline support lives in sw.js -->
   <script>
-    (function setupPwaSupport() {
-      try {
-        const createGainzPngDataUrl = (size) => {
-          const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) return '';
-
-          const r = size * 0.22;
-          ctx.fillStyle = '#000000';
-          ctx.beginPath();
-          ctx.roundRect(0, 0, size, size, r);
-          ctx.fill();
-
-          const grad = ctx.createLinearGradient(0, 0, size, size);
-          grad.addColorStop(0, '#ff66b2');
-          grad.addColorStop(1, '#ff1493');
-
-          ctx.fillStyle = grad;
-          ctx.font = '900 ' + Math.round(size * 0.62) + 'px Inter, system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('G', size / 2, size / 2 + size * 0.04);
-
-          return canvas.toDataURL('image/png');
-        };
-
-        const icon192 = createGainzPngDataUrl(192);
-        const icon512 = createGainzPngDataUrl(512);
-
-        const appleIconLink = document.getElementById('pwa-apple-touch-icon');
-        const favIconLink = document.getElementById('fav-icon');
-        if (icon192) {
-          if (appleIconLink) appleIconLink.href = icon192;
-          if (favIconLink) favIconLink.href = icon192;
-        }
-
-        const startUrl = window.location.protocol.startsWith('http')
-          ? window.location.href
-          : './';
-
-        const manifestObj = {
-          name: 'Gainz Workout Tracker',
-          short_name: 'Gainz',
-          description: 'Offline-first workout tracker, rest timer, and progress insights.',
-          start_url: startUrl,
-          display: 'standalone',
-          background_color: '#1b1e26',
-          theme_color: '#1b1e26',
-          orientation: 'any',
-          icons: [
-            ...(icon192 ? [{ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' }] : []),
-            ...(icon512 ? [{ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] : []),
-          ],
-        };
-
-        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestLink = document.getElementById('pwa-manifest-link');
-        if (manifestLink) {
-          manifestLink.href = URL.createObjectURL(manifestBlob);
-        }
-
-        if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
-          const swCode = `
-            const CACHE_NAME = 'gainz-pwa-v1';
-            self.addEventListener('install', (e) => self.skipWaiting());
-            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-            self.addEventListener('fetch', (e) => {
-              if (e.request.method !== 'GET') return;
-              e.respondWith(
-                caches.match(e.request).then((cached) => cached || fetch(e.request)
-                  .then((res) => {
-                    const copy = res.clone();
-                    caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)).catch(() => {});
-                    return res;
-                  })
-                  .catch(() => cached))
-              );
-            });
-          `;
-          const swBlob = new Blob([swCode], { type: 'application/javascript' });
-          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-        }
-      } catch (err) {
-        console.warn('PWA setup skipped:', err);
-      }
-    })();
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service worker failed:', err));
+      });
+    }
   </script>
 </head>
 <body>
