@@ -1,0 +1,2496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Gainz</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React 18 & Babel Standalone for zero-build JSX execution -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    html, body {
+      overscroll-behavior-y: none;
+      background-color: #1b1e26;
+      color: #e5e7eb;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono, .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-[#1b1e26] text-gray-200 selection:bg-pink-500 selection:text-white overflow-x-hidden">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // --- Flat Dark Style Tokens ---
+    const NEU_CARD = 'bg-[#222631] border border-white/[0.06]';
+    const NEU_INSET = 'bg-[#171920] border border-white/[0.05]';
+    const NEU_BTN = 'bg-[#262b38] hover:bg-[#2c3242] active:bg-[#1f232e] border border-white/[0.06] transition-all duration-150';
+    const NEU_BTN_PRESS = 'active:scale-[0.98] transition-all duration-150';
+
+    // --- Inline Icons ---
+    const Icon = ({ d, size = 18, className = '', strokeWidth = 2.2, fill = 'none' }) => (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill={fill}
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={`shrink-0 ${className}`}
+      >
+        {typeof d === 'string' ? <path d={d} /> : d}
+      </svg>
+    );
+
+    const DumbbellIcon = () => (
+      <Icon
+        size={20}
+        fill="currentColor"
+        strokeWidth={0}
+        d="M6 5a1 1 0 011 1v3h10V6a1 1 0 112 0v12a1 1 0 11-2 0v-3H7v3a1 1 0 11-2 0V6a1 1 0 011-1zM3 8a1 1 0 011-1h1v10H4a1 1 0 01-1-1V8zm17-1a1 1 0 011 1v8a1 1 0 01-1 1h-1V7h1z"
+      />
+    );
+    const TrendingUpIcon = () => <Icon size={20} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />;
+    const PlusIcon = () => <Icon size={20} strokeWidth={2.75} d="M12 4v16m8-8H4" />;
+    const MinusIcon = () => <Icon size={20} strokeWidth={2.75} d="M20 12H4" />;
+    const CheckIcon = () => <Icon size={20} strokeWidth={3} d="M5 13l4 4L19 7" />;
+    const CloseIcon = () => <Icon size={20} d="M6 18L18 6M6 6l12 12" />;
+    const ClockIcon = () => (
+      <Icon
+        size={18}
+        d={
+          <>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </>
+        }
+      />
+    );
+    const PlayIcon = () => <Icon size={18} fill="currentColor" strokeWidth={0} d="M8 5v14l11-7z" />;
+    const PauseIcon = () => (
+      <Icon size={18} fill="currentColor" strokeWidth={0} d="M6 5h4v14H6zm8 0h4v14h-4z" />
+    );
+    const EditIcon = () => (
+      <Icon
+        size={18}
+        d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
+      />
+    );
+    const TrashIcon = () => (
+      <Icon
+        size={18}
+        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+      />
+    );
+    const DuplicateIcon = () => (
+      <Icon
+        size={18}
+        d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"
+      />
+    );
+    const FireIcon = () => (
+      <Icon
+        size={20}
+        className="text-orange-400"
+        d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"
+      />
+    );
+    const ActivityIcon = () => (
+      <Icon size={20} className="text-rose-400" d="M13 10V3L4 14h7v7l9-11h-7z" />
+    );
+    const TrophyIcon = () => (
+      <Icon
+        size={20}
+        className="text-amber-400"
+        d="M5 3v4a5 5 0 005 5h4a5 5 0 005-5V3M5 3h14M12 12v9m-4 0h8"
+      />
+    );
+    const CheckCircleIcon = () => (
+      <Icon
+        size={20}
+        className="text-emerald-400"
+        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+      />
+    );
+    const ChevronLeftIcon = () => <Icon size={20} d="M15 19l-7-7 7-7" />;
+    const ChevronRightIcon = () => <Icon size={20} d="M9 5l7 7-7 7" />;
+    const MoreVerticalIcon = () => (
+      <Icon
+        size={20}
+        fill="currentColor"
+        strokeWidth={0}
+        d={
+          <>
+            <circle cx="12" cy="5" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="12" cy="19" r="2" />
+          </>
+        }
+      />
+    );
+    const CalendarIcon = () => (
+      <Icon
+        size={20}
+        d={
+          <>
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </>
+        }
+      />
+    );
+    const SparklesIcon = () => (
+      <Icon
+        size={20}
+        d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z"
+      />
+    );
+    const SettingsIcon = () => (
+      <Icon
+        size={20}
+        d={
+          <>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+          </>
+        }
+      />
+    );
+
+    // --- PWA Icon Helper ---
+    const generatePwaIconDataUrl = (size) => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return '';
+
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, size, size);
+
+        const grad = ctx.createLinearGradient(size * 0.18, size * 0.2, size * 0.82, size * 0.8);
+        grad.addColorStop(0, '#ff66b2');
+        grad.addColorStop(0.5, '#ff1493');
+        grad.addColorStop(1, '#ff2e93');
+
+        ctx.fillStyle = grad;
+        ctx.font = `italic 900 ${Math.round(size * 0.68)}px Inter, system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('G', size * 0.48, size * 0.54);
+
+        return canvas.toDataURL('image/png');
+      } catch {
+        return '';
+      }
+    };
+
+    // --- Default Workout Data ---
+    const DEFAULT_DAYS = [
+      {
+        id: 'day1',
+        title: 'Day 1: Push & Quads',
+        exercises: [
+          { id: 'd1_e1', name: 'Flat Barbell or DB Press', sets: 3, reps: '5-8', type: 'Strength', defaultTimerSec: 150, note: 'Go heavy. Leave 1-2 reps in the tank.' },
+          { id: 'd1_e2', name: 'Leg Press or Hack Squat', sets: 3, reps: '6-8', type: 'Strength', defaultTimerSec: 150, note: 'Deep range of motion.' },
+          { id: 'd1_e3', name: 'Cable Crossovers', sets: 3, reps: '12-15', type: 'Hypertrophy', defaultTimerSec: 75, note: 'Constant tension. Drop set on final set.' },
+          { id: 'd1_e4', name: 'Overhead Triceps Extensions', sets: 3, reps: '12-15', type: 'Hypertrophy', defaultTimerSec: 75, note: 'Focus on the stretch at the bottom.' },
+          { id: 'd1_e5', name: 'Triceps Rope Pushdowns', sets: 2, reps: '12-15', type: 'Hypertrophy', defaultTimerSec: 60, note: 'Rest-pause on the final set.' },
+        ],
+      },
+      {
+        id: 'day2',
+        title: 'Day 2: Pull & Posterior',
+        exercises: [
+          { id: 'd2_e1', name: 'Romanian Deadlifts (RDLs)', sets: 3, reps: '5-8', type: 'Strength', defaultTimerSec: 150, note: 'Heavy load. Push hips back.' },
+          { id: 'd2_e2', name: 'Weighted Pull-ups or Pulldowns', sets: 3, reps: '6-8', type: 'Strength', defaultTimerSec: 120, note: 'Control the eccentric phase.' },
+          { id: 'd2_e3', name: 'Seated Cable Rows', sets: 3, reps: '12-15', type: 'Hypertrophy', defaultTimerSec: 75, note: 'Squeeze the shoulder blades.' },
+          { id: 'd2_e4', name: 'Incline DB Bicep Curls', sets: 3, reps: '12-15', type: 'Hypertrophy', defaultTimerSec: 75, note: 'Keep elbows pinned back.' },
+          { id: 'd2_e5', name: 'Cable Hammer Curls', sets: 2, reps: '12-15', type: 'Hypertrophy', defaultTimerSec: 60, note: 'Rest-pause on the final set.' },
+        ],
+      },
+      {
+        id: 'day3',
+        title: 'Day 3: Full Body Blend',
+        exercises: [
+          { id: 'd3_e1', name: 'Heavy Goblet Squats', sets: 3, reps: '6-8', type: 'Strength', defaultTimerSec: 150, note: 'Hold dumbbell vertically. Sink deep.' },
+          { id: 'd3_e2', name: 'Incline Dumbbell Press', sets: 3, reps: '6-8', type: 'Strength', defaultTimerSec: 120, note: 'Heavy pressing for upper chest.' },
+          { id: 'd3_e3', name: 'Straight-Arm Pulldowns', sets: 3, reps: '12-15', type: 'Hypertrophy', defaultTimerSec: 75, note: 'Isolate the lats.' },
+          { id: 'd3_e4', name: 'Cable Pull-Throughs', sets: 3, reps: '12-15', type: 'Hypertrophy', defaultTimerSec: 75, note: 'Hinge at hips.' },
+          { id: 'd3_e5', name: 'Biceps/Triceps Superset', sets: 3, reps: '12-15', type: 'Hypertrophy', defaultTimerSec: 90, note: 'EZ-Bar Curls + Skull Crushers.' },
+        ],
+      },
+    ];
+
+    const BUILT_IN_PLAN = {
+      id: 'routine_split_3day',
+      name: '3-Day Hypertrophy & Strength Split',
+      tagline: 'Push / Pull / Full Body',
+      isBuiltIn: true,
+      days: DEFAULT_DAYS,
+    };
+
+    const STORAGE_KEY = 'gainz_tracker_local_data';
+    const ACTIVE_KEY = 'gainz_tracker_active_workout';
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+    const loadJson = (key, fallback) => {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+
+    const formatDuration = (sec) => {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    };
+
+    const formatShortTimer = (sec) => {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      if (m && s) return `${m}m ${s}s`;
+      return m ? `${m}m` : `${s}s`;
+    };
+
+    const formatUkDate = (dateKey) => {
+      if (!dateKey || typeof dateKey !== 'string') return dateKey;
+      const parts = dateKey.split('-');
+      if (parts.length !== 3) return dateKey;
+      const [y, m, d] = parts;
+      return `${d}/${m}/${y}`;
+    };
+
+    const getStartOfWeek = () => {
+      const now = new Date();
+      const monday = new Date(now);
+      monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+      monday.setHours(0, 0, 0, 0);
+      return monday;
+    };
+
+    const emptyExercise = () => ({
+      id: `ex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: '',
+      sets: 3,
+      reps: '8-12',
+      type: 'Hypertrophy',
+      defaultTimerSec: 90,
+      note: '',
+    });
+
+    const emptyDay = (num = 1) => ({
+      id: `day_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: `Day ${num}: Workout`,
+      exercises: [emptyExercise()],
+    });
+
+    function App() {
+      const [store, setStore] = useState(() => ({
+        customRoutines: [],
+        setWeights: {},
+        setReps: {},
+        completedSets: {},
+        completedWorkoutLogs: {},
+        userNotes: {},
+        customExerciseTimers: {},
+        weeklyWorkoutGoal: null,
+        ...loadJson(STORAGE_KEY, {}),
+      }));
+
+      const [activeWorkout, setActiveWorkout] = useState(() => {
+        const saved = loadJson(ACTIVE_KEY, null);
+        if (!saved?.dayId || !saved?.startTime) return null;
+        return {
+          ...saved,
+          durationSec: Math.max(saved.durationSec || 0, Math.floor((Date.now() - saved.startTime) / 1000)),
+        };
+      });
+
+      const [mainTab, setMainTab] = useState(() => (activeWorkout ? 'workout' : 'plans'));
+      const [lastWorkoutView, setLastWorkoutView] = useState(() => (activeWorkout ? 'workout' : 'plans'));
+      const [selectedRoutineId, setSelectedRoutineId] = useState(() => activeWorkout?.routineId || BUILT_IN_PLAN.id);
+      const [activeTab, setActiveTab] = useState(() => activeWorkout?.dayId || 'day1');
+      const [openMenuPlanId, setOpenMenuPlanId] = useState(null);
+      const [expandedNotes, setExpandedNotes] = useState({});
+      const [editingTimerExId, setEditingTimerExId] = useState(null);
+      const [timerDraft, setTimerDraft] = useState({ m: 1, s: 30 });
+      const [currentExIdx, setCurrentExIdx] = useState(0);
+      const swipeStartXRef = useRef(null);
+
+      // Modals
+      const [showClearModal, setShowClearModal] = useState(false);
+      const [showSettingsModal, setShowSettingsModal] = useState(false);
+      const [pendingStartDayId, setPendingStartDayId] = useState(null);
+      const [planToDelete, setPlanToDelete] = useState(null);
+      const [builder, setBuilder] = useState(null);
+
+      // Calendar
+      const [calDate, setCalDate] = useState(() => new Date());
+      const [selectedCalDay, setSelectedCalDay] = useState(null);
+
+      // Rest Timer
+      const [rest, setRest] = useState({
+        active: false,
+        name: '',
+        end: null,
+        pausedMs: null,
+        total: 90,
+        running: false,
+        done: false,
+      });
+      const [restSec, setRestSec] = useState(0);
+      const audioRef = useRef(null);
+
+      // PWA Offline status
+      const [isOffline, setIsOffline] = useState(() =>
+        typeof navigator !== 'undefined' ? !navigator.onLine : false
+      );
+
+      const allRoutines = [BUILT_IN_PLAN, ...(store.customRoutines || [])];
+      const activeRoutine = allRoutines.find((r) => r.id === selectedRoutineId) || BUILT_IN_PLAN;
+      const activeDays = activeRoutine.days || [];
+      const selectedDay = activeDays.find((d) => d.id === activeTab) || activeDays[0] || DEFAULT_DAYS[0];
+      const isSessionActive = activeWorkout?.dayId === selectedDay.id;
+
+      const updateStore = (patch) => {
+        setStore((prev) => {
+          const next = { ...prev, ...patch };
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      };
+
+      useEffect(() => {
+        if (mainTab === 'plans' || mainTab === 'days' || mainTab === 'workout') {
+          setLastWorkoutView(mainTab);
+        }
+      }, [mainTab]);
+
+      useEffect(() => {
+        try {
+          if (activeWorkout) {
+            localStorage.setItem(ACTIVE_KEY, JSON.stringify(activeWorkout));
+          } else {
+            localStorage.removeItem(ACTIVE_KEY);
+          }
+        } catch {}
+      }, [activeWorkout]);
+
+      useEffect(() => {
+        if (!activeWorkout) return;
+        const id = setInterval(() => {
+          setActiveWorkout((prev) =>
+            prev ? { ...prev, durationSec: Math.floor((Date.now() - prev.startTime) / 1000) } : null
+          );
+        }, 1000);
+        return () => clearInterval(id);
+      }, [activeWorkout?.dayId]);
+
+      const unlockAudio = () => {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          if (!audioRef.current) audioRef.current = new Ctx();
+          if (audioRef.current.state === 'suspended') audioRef.current.resume().catch(() => {});
+          return audioRef.current;
+        } catch {
+          return null;
+        }
+      };
+
+      const playBeep = () => {
+        try {
+          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        } catch {}
+
+        const ctx = unlockAudio();
+        if (ctx) {
+          [
+            [880, 0, 0.22],
+            [1046.5, 0.18, 0.22],
+            [1318.5, 0.36, 0.45],
+          ].forEach(([freq, delay, dur]) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(1.0, ctx.currentTime + delay);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + delay + dur);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(ctx.currentTime + delay);
+            osc.stop(ctx.currentTime + delay + dur);
+          });
+        }
+
+        try {
+          const sampleRate = 8000;
+          const numSamples = Math.floor(sampleRate * 0.45);
+          const buffer = new ArrayBuffer(44 + numSamples);
+          const view = new DataView(buffer);
+          const writeStr = (off, str) => {
+            for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+          };
+          writeStr(0, 'RIFF');
+          view.setUint32(4, 36 + numSamples, true);
+          writeStr(8, 'WAVE');
+          writeStr(12, 'fmt ');
+          view.setUint32(16, 16, true);
+          view.setUint16(20, 1, true);
+          view.setUint16(22, 1, true);
+          view.setUint32(24, sampleRate, true);
+          view.setUint32(28, sampleRate, true);
+          view.setUint16(32, 1, true);
+          view.setUint16(34, 8, true);
+          writeStr(36, 'data');
+          view.setUint32(40, numSamples, true);
+          for (let i = 0; i < numSamples; i++) {
+            const t = i / sampleRate;
+            const freq = t < 0.2 ? 987.77 : 1318.5;
+            const sample = Math.sin(2 * Math.PI * freq * t);
+            view.setUint8(44 + i, 128 + Math.round(sample * 110));
+          }
+          const blob = new Blob([buffer], { type: 'audio/wav' });
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
+          audio.volume = 1.0;
+          audio.onended = () => URL.revokeObjectURL(url);
+          audio.play().catch(() => URL.revokeObjectURL(url));
+        } catch {}
+      };
+
+      useEffect(() => {
+        if (!rest.active || !rest.running || !rest.end) return;
+        const tick = () => {
+          const rem = Math.max(0, Math.ceil((rest.end - Date.now()) / 1000));
+          setRestSec(rem);
+          if (rem <= 0 && !rest.done) {
+            setRest((p) => ({ ...p, running: false, done: true }));
+            playBeep();
+          }
+        };
+        tick();
+        const id = setInterval(tick, 250);
+        return () => clearInterval(id);
+      }, [rest.active, rest.running, rest.end, rest.done]);
+
+      const startRest = (name, sec) => {
+        unlockAudio();
+        setRest({
+          active: true,
+          name,
+          end: Date.now() + sec * 1000,
+          pausedMs: null,
+          total: sec,
+          running: true,
+          done: false,
+        });
+        setRestSec(sec);
+      };
+
+      const addRest = (sec) => {
+        unlockAudio();
+        if (rest.done || (!rest.running && restSec <= 0)) {
+          setRest((p) => ({
+            ...p,
+            end: Date.now() + sec * 1000,
+            pausedMs: null,
+            total: Math.max(p.total, sec),
+            running: true,
+            done: false,
+          }));
+          setRestSec(sec);
+        } else if (rest.running && rest.end) {
+          setRest((p) => ({ ...p, end: p.end + sec * 1000 }));
+          setRestSec((s) => s + sec);
+        } else if (rest.pausedMs != null) {
+          setRest((p) => ({ ...p, pausedMs: p.pausedMs + sec * 1000 }));
+          setRestSec((s) => s + sec);
+        }
+      };
+
+      const clearDayChecks = (dayObj, current = store.completedSets) => {
+        const next = { ...current };
+        dayObj?.exercises.forEach((ex) => {
+          for (let i = 0; i < ex.sets; i++) delete next[`${ex.id}_set_${i}`];
+        });
+        return next;
+      };
+
+      const initiateStart = (dayId) => {
+        unlockAudio();
+        if (activeWorkout && activeWorkout.dayId !== dayId) {
+          setPendingStartDayId(dayId);
+          return;
+        }
+        startDay(dayId);
+      };
+
+      const startDay = (dayId) => {
+        const dayObj = activeDays.find((d) => d.id === dayId);
+        updateStore({ completedSets: clearDayChecks(dayObj) });
+        setActiveTab(dayId);
+        setCurrentExIdx(0);
+        setActiveWorkout({ routineId: activeRoutine.id, dayId, startTime: Date.now(), durationSec: 0 });
+        setPendingStartDayId(null);
+      };
+
+      const finishDay = (dayId) => {
+        if (!activeWorkout || activeWorkout.dayId !== dayId) return;
+        const now = new Date();
+        const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const dayObj = activeDays.find((d) => d.id === dayId);
+
+        let setsCompleted = 0;
+        let sessionVolumeKg = 0;
+        let sessionMaxWeight = 0;
+        let sessionMaxWeightExercise = '';
+
+        dayObj?.exercises.forEach((ex) => {
+          for (let i = 0; i < ex.sets; i++) {
+            const key = `${ex.id}_set_${i}`;
+            if (store.completedSets[key]) {
+              setsCompleted++;
+              const w = parseFloat(store.setWeights[key]) || 0;
+              const r = parseInt(store.setReps[key], 10) || 0;
+              sessionVolumeKg += w * r;
+              if (w > sessionMaxWeight) {
+                sessionMaxWeight = w;
+                sessionMaxWeightExercise = ex.name;
+              }
+            }
+          }
+        });
+
+        const logEntry = {
+          id: Date.now().toString(),
+          dayId,
+          dayTitle: dayObj?.title || dayId,
+          durationSec: activeWorkout.durationSec,
+          setsCompleted,
+          sessionVolumeKg,
+          sessionMaxWeight,
+          sessionMaxWeightExercise,
+        };
+
+        const nextLogs = {
+          ...store.completedWorkoutLogs,
+          [dateKey]: [...(store.completedWorkoutLogs[dateKey] || []), logEntry],
+        };
+
+        updateStore({
+          completedWorkoutLogs: nextLogs,
+          completedSets: clearDayChecks(dayObj),
+        });
+        setSelectedCalDay(dateKey);
+        setActiveWorkout(null);
+      };
+
+      const getTimerSec = (ex) => store.customExerciseTimers[ex.id] || ex.defaultTimerSec;
+
+      const setField = (bucket, key, value) => {
+        updateStore({ [bucket]: { ...store[bucket], [key]: value } });
+      };
+
+      const adjustField = (bucket, key, delta, isFloat) => {
+        const cur = isFloat ? parseFloat(store[bucket][key]) || 0 : parseInt(store[bucket][key], 10) || 0;
+        const next = Math.max(0, cur + delta);
+        setField(bucket, key, isFloat ? Number(next.toFixed(1)).toString() : next.toString());
+      };
+
+      const toggleSet = (ex, idx) => {
+        unlockAudio();
+        const key = `${ex.id}_set_${idx}`;
+        const done = !store.completedSets[key];
+        const nextCompleted = { ...store.completedSets, [key]: done };
+        updateStore({ completedSets: nextCompleted });
+        if (done) {
+          startRest(ex.name, getTimerSec(ex));
+          const allSetsDone = Array.from({ length: ex.sets }).every((_, sIdx) => !!nextCompleted[`${ex.id}_set_${sIdx}`]);
+          if (allSetsDone && currentExIdx < selectedDay.exercises.length - 1) {
+            setTimeout(() => {
+              setCurrentExIdx((prev) => Math.min(selectedDay.exercises.length - 1, prev + 1));
+            }, 350);
+          }
+        }
+      };
+
+      const handleSwipeStart = (e) => {
+        swipeStartXRef.current = e.touches?.[0]?.clientX ?? null;
+      };
+
+      const handleSwipeEnd = (e) => {
+        if (swipeStartXRef.current == null) return;
+        const endX = e.changedTouches?.[0]?.clientX ?? swipeStartXRef.current;
+        const delta = endX - swipeStartXRef.current;
+        swipeStartXRef.current = null;
+        if (Math.abs(delta) < 50) return;
+        if (delta < 0) {
+          setCurrentExIdx((prev) => Math.min(selectedDay.exercises.length - 1, prev + 1));
+        } else {
+          setCurrentExIdx((prev) => Math.max(0, prev - 1));
+        }
+      };
+
+      const openBuilder = (plan = null, e = null) => {
+        e?.stopPropagation();
+        if (plan) {
+          setBuilder({
+            editingId: plan.isBuiltIn ? null : plan.id,
+            name: plan.name,
+            tagline: plan.tagline || '',
+            days: plan.days.map((d) => ({ ...d, exercises: d.exercises.map((ex) => ({ ...ex })) })),
+            dayIdx: 0,
+            error: '',
+          });
+        } else {
+          setBuilder({
+            editingId: null,
+            name: '',
+            tagline: '',
+            days: [emptyDay(1)],
+            dayIdx: 0,
+            error: '',
+          });
+        }
+      };
+
+      const saveBuilder = () => {
+        if (!builder?.name.trim()) {
+          setBuilder((b) => ({ ...b, error: 'Enter a plan name.' }));
+          return;
+        }
+        const cleanDays = builder.days
+          .map((d, di) => ({
+            id: d.id,
+            title: d.title.trim() || `Day ${di + 1}`,
+            exercises: d.exercises
+              .filter((ex) => ex.name.trim())
+              .map((ex) => ({
+                ...ex,
+                name: ex.name.trim(),
+                sets: Math.max(1, Math.min(12, parseInt(ex.sets, 10) || 3)),
+                reps: (ex.reps || '8-12').trim(),
+                defaultTimerSec: Math.max(10, parseInt(ex.defaultTimerSec, 10) || 90),
+              })),
+          }))
+          .filter((d) => d.exercises.length > 0);
+
+        if (!cleanDays.length) {
+          setBuilder((b) => ({ ...b, error: 'Add at least one named exercise.' }));
+          return;
+        }
+
+        const planId = builder.editingId || `custom_${Date.now()}`;
+        const plan = {
+          id: planId,
+          name: builder.name.trim(),
+          tagline: builder.tagline.trim() || `${cleanDays.length}-Day Split`,
+          isBuiltIn: false,
+          days: cleanDays,
+        };
+
+        const nextRoutines = builder.editingId
+          ? store.customRoutines.map((r) => (r.id === builder.editingId ? plan : r))
+          : [...store.customRoutines, plan];
+
+        updateStore({ customRoutines: nextRoutines });
+        setSelectedRoutineId(planId);
+        setActiveTab(cleanDays[0].id);
+        setMainTab('days');
+        setBuilder(null);
+      };
+
+      const duplicatePlan = (plan, e) => {
+        e.stopPropagation();
+        const ts = Date.now();
+        const copy = {
+          ...plan,
+          id: `custom_${ts}`,
+          name: `${plan.name} (Copy)`,
+          isBuiltIn: false,
+          days: plan.days.map((d, di) => ({
+            ...d,
+            id: `day_${ts}_${di}`,
+            exercises: d.exercises.map((ex, ei) => ({ ...ex, id: `ex_${ts}_${di}_${ei}` })),
+          })),
+        };
+        updateStore({ customRoutines: [...store.customRoutines, copy] });
+      };
+
+      // --- Insights Aggregation ---
+      let totalVolumeKg = 0;
+      let maxWeight = 0;
+      let maxExercise = 'N/A';
+      let totalWorkouts = 0;
+      let workoutsThisWeek = 0;
+      const doneDayIdsThisWeek = new Set();
+      const monday = getStartOfWeek();
+      const now = new Date();
+
+      Object.entries(store.completedWorkoutLogs).forEach(([dateKey, logs]) => {
+        const [y, m, d] = dateKey.split('-').map(Number);
+        const inWeek = new Date(y, m - 1, d) >= monday && new Date(y, m - 1, d) <= now;
+        logs.forEach((log) => {
+          totalWorkouts++;
+          totalVolumeKg += log.sessionVolumeKg || 0;
+          if ((log.sessionMaxWeight || 0) > maxWeight) {
+            maxWeight = log.sessionMaxWeight;
+            maxExercise = log.sessionMaxWeightExercise || log.dayTitle || 'Lift';
+          }
+          if (inWeek) {
+            workoutsThisWeek++;
+            if (log.dayId) doneDayIdsThisWeek.add(log.dayId);
+          }
+        });
+      });
+
+      const calYear = calDate.getFullYear();
+      const calMonth = calDate.getMonth();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const firstWeekday = new Date(calYear, calMonth, 1).getDay();
+      const restPct = rest.total > 0 ? Math.min(100, (restSec / rest.total) * 100) : 0;
+
+      // PWA Setup: Inject manifest, icons & listen for offline events
+      useEffect(() => {
+        const icon192 = generatePwaIconDataUrl(192);
+        const icon512 = generatePwaIconDataUrl(512);
+
+        const manifest = {
+          name: 'Gainz Workout Tracker',
+          short_name: 'Gainz',
+          description: 'Flat dark workout tracker and rest timer.',
+          start_url: window.location.href.split('#')[0],
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#000000',
+          theme_color: '#000000',
+          icons: [
+            ...(icon192 ? [{ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' }] : []),
+            ...(icon512 ? [{ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' }] : []),
+          ],
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+
+        const ensureTag = (selector, create) => {
+          let el = document.head.querySelector(selector);
+          if (!el) {
+            el = create();
+            document.head.appendChild(el);
+          }
+          return el;
+        };
+
+        const manifestLink = ensureTag('link[rel="manifest"]', () => {
+          const l = document.createElement('link');
+          l.rel = 'manifest';
+          return l;
+        });
+        manifestLink.href = manifestUrl;
+
+        if (icon192) {
+          const appleIcon = ensureTag('link[rel="apple-touch-icon"]', () => {
+            const l = document.createElement('link');
+            l.rel = 'apple-touch-icon';
+            return l;
+          });
+          appleIcon.href = icon192;
+
+          const favicon = ensureTag('link[rel="icon"]', () => {
+            const l = document.createElement('link');
+            l.rel = 'icon';
+            l.type = 'image/png';
+            return l;
+          });
+          favicon.href = icon192;
+        }
+
+        const onOnline = () => setIsOffline(false);
+        const onOffline = () => setIsOffline(true);
+
+        window.addEventListener('online', onOnline);
+        window.addEventListener('offline', onOffline);
+
+        return () => {
+          if (manifestUrl) URL.revokeObjectURL(manifestUrl);
+          window.removeEventListener('online', onOnline);
+          window.removeEventListener('offline', onOffline);
+        };
+      }, []);
+
+      return (
+        <div
+          className="relative min-h-screen bg-[#1b1e26] text-gray-200 selection:bg-pink-500 selection:text-white overflow-x-hidden"
+          style={{ paddingBottom: rest.active ? '11.5rem' : '6.5rem' }}
+        >
+          {/* Top Bar */}
+          <header className="sticky top-0 z-30 bg-[#1b1e26]/95 backdrop-blur-md px-4 py-3 border-b border-white/[0.03]">
+            <div className="max-w-lg mx-auto grid grid-cols-3 items-center gap-2">
+              <div className="flex items-center justify-start gap-2">
+                {activeWorkout && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedRoutineId(activeWorkout.routineId);
+                      setActiveTab(activeWorkout.dayId);
+                      setMainTab('workout');
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full ${NEU_INSET} text-emerald-400 text-xs font-mono font-extrabold cursor-pointer ${NEU_BTN_PRESS}`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                    {formatDuration(activeWorkout.durationSec)}
+                  </button>
+                )}
+                {isOffline && (
+                  <span className={`px-2.5 py-1 rounded-full ${NEU_INSET} text-amber-400 text-[11px] font-semibold uppercase tracking-wider`}>
+                    Offline
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setMainTab('plans')}
+                  className="text-2xl font-black tracking-tighter uppercase italic text-transparent bg-clip-text bg-gradient-to-r from-[#ff66b2] via-[#ff1493] to-[#ff2e93] cursor-pointer"
+                >
+                  Gainz
+                </button>
+              </div>
+
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsModal(true)}
+                  className={`h-10 w-10 rounded-full ${NEU_BTN} text-gray-400 hover:text-[#ff2e93] flex items-center justify-center cursor-pointer`}
+                  aria-label="Settings"
+                  title="Settings"
+                >
+                  <SettingsIcon />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main className="relative z-10 max-w-lg mx-auto px-4 pt-5 space-y-5">
+            {/* === WORKOUTS (PLANS) TAB === */}
+            {mainTab === 'plans' && (() => {
+              const weekLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+              const todayNow = new Date();
+              const todayStr = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
+              const weekDays = Array.from({ length: 7 }, (_, i) => {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const isCompleted = (store.completedWorkoutLogs[dateKey] || []).length > 0;
+                return {
+                  label: weekLabels[i],
+                  dayNum: d.getDate(),
+                  dateKey,
+                  isToday: dateKey === todayStr,
+                  isCompleted,
+                };
+              });
+
+              return (
+                <div className="space-y-4">
+                  <div className={`${NEU_CARD} rounded-3xl p-3`}>
+                    <div className="grid grid-cols-7 gap-2">
+                      {weekDays.map((day) => (
+                        <button
+                          key={day.dateKey}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCalDay(day.dateKey);
+                            setMainTab('calendar');
+                          }}
+                          className={`flex flex-col items-center justify-center py-2.5 rounded-2xl cursor-pointer ${
+                            day.isCompleted
+                              ? 'bg-gradient-to-br from-[#ff2e93] to-[#ff1493] text-white'
+                              : day.isToday
+                              ? `${NEU_INSET} text-[#ff2e93]`
+                              : `${NEU_BTN} text-gray-400 hover:text-gray-200`
+                          }`}
+                        >
+                          <span className={`text-[11px] font-bold ${day.isCompleted ? 'text-pink-100' : 'text-gray-400'}`}>
+                            {day.label}
+                          </span>
+                          <span className="text-sm font-black tabular-nums mt-0.5 leading-none">
+                            {day.dayNum}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-3 pb-1 px-1">
+                    <h2 className="text-2xl font-bold text-white tracking-tight">Workouts</h2>
+                    <button
+                      type="button"
+                      onClick={() => openBuilder()}
+                      aria-label="New Plan"
+                      title="New Plan"
+                      className={`h-12 w-12 rounded-2xl bg-gradient-to-br from-[#ff2e93] to-[#ff1493] text-white flex items-center justify-center cursor-pointer ${NEU_BTN_PRESS}`}
+                    >
+                      <PlusIcon />
+                    </button>
+                  </div>
+
+                  <div className="space-y-4">
+                    {allRoutines.map((plan) => {
+                      const isPlanActive = activeWorkout?.routineId === plan.id;
+                      const isMenuOpen = openMenuPlanId === plan.id;
+                      return (
+                        <div key={plan.id} className="relative">
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => {
+                              setOpenMenuPlanId(null);
+                              setSelectedRoutineId(plan.id);
+                              setMainTab('days');
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setOpenMenuPlanId(null);
+                                setSelectedRoutineId(plan.id);
+                                setMainTab('days');
+                              }
+                            }}
+                            className={`w-full text-left rounded-3xl p-5 flex items-center justify-between gap-3 cursor-pointer ${NEU_CARD} ${NEU_BTN_PRESS} ${
+                              isPlanActive ? 'ring-1 ring-[#ff1493]/60' : ''
+                            }`}
+                          >
+                            <div className="min-w-0 flex items-center gap-2.5">
+                              <span className="text-lg font-semibold text-white leading-snug break-words">{plan.name}</span>
+                              {isPlanActive && (
+                                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0" />
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenMenuPlanId(isMenuOpen ? null : plan.id);
+                                }}
+                                className={`h-10 w-10 flex items-center justify-center rounded-xl cursor-pointer ${
+                                  isMenuOpen
+                                    ? `${NEU_INSET} text-[#ff2e93]`
+                                    : `${NEU_BTN} text-gray-400 hover:text-gray-200`
+                                }`}
+                                aria-label="Plan options"
+                              >
+                                <MoreVerticalIcon />
+                              </button>
+                              <div className={`h-10 w-10 rounded-xl ${NEU_INSET} flex items-center justify-center text-gray-400`}>
+                                <ChevronRightIcon />
+                              </div>
+                            </div>
+                          </div>
+
+                          {isMenuOpen && (
+                            <div
+                              className={`absolute right-14 top-14 z-20 w-44 rounded-2xl ${NEU_CARD} p-1.5 space-y-1`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  openBuilder(plan, e);
+                                  setOpenMenuPlanId(null);
+                                }}
+                                className="w-full px-3.5 py-2.5 rounded-xl hover:bg-[#171920] text-gray-200 text-sm font-bold flex items-center gap-2.5 cursor-pointer"
+                              >
+                                <EditIcon />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  duplicatePlan(plan, e);
+                                  setOpenMenuPlanId(null);
+                                }}
+                                className="w-full px-3.5 py-2.5 rounded-xl hover:bg-[#171920] text-gray-200 text-sm font-bold flex items-center gap-2.5 cursor-pointer"
+                              >
+                                <DuplicateIcon />
+                                <span>Duplicate</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenMenuPlanId(null);
+                                  if (!plan.isBuiltIn) setPlanToDelete(plan);
+                                }}
+                                disabled={plan.isBuiltIn}
+                                className={`w-full px-3.5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2.5 ${
+                                  plan.isBuiltIn
+                                    ? 'text-gray-600 cursor-not-allowed'
+                                    : 'hover:bg-[#171920] text-red-400 cursor-pointer'
+                                }`}
+                              >
+                                <TrashIcon />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* === DAYS PAGE === */}
+            {mainTab === 'days' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMainTab('plans')}
+                    className={`min-h-[44px] px-4 rounded-2xl ${NEU_BTN} text-gray-200 font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer`}
+                  >
+                    <ChevronLeftIcon />
+                    <span>Workouts</span>
+                  </button>
+
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenMenuPlanId(openMenuPlanId === activeRoutine.id ? null : activeRoutine.id)
+                      }
+                      className={`h-11 w-11 rounded-2xl ${NEU_BTN} text-gray-300 hover:text-white flex items-center justify-center cursor-pointer`}
+                      aria-label="Plan options"
+                    >
+                      <MoreVerticalIcon />
+                    </button>
+
+                    {openMenuPlanId === activeRoutine.id && (
+                      <div className={`absolute right-0 top-12 z-20 w-44 rounded-2xl ${NEU_CARD} p-1.5 space-y-1`}>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            duplicatePlan(activeRoutine, e);
+                            setOpenMenuPlanId(null);
+                          }}
+                          className="w-full px-3.5 py-2.5 rounded-xl hover:bg-[#171920] text-gray-200 text-sm font-bold flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <DuplicateIcon />
+                          <span>Duplicate</span>
+                        </button>
+                        {!activeRoutine.isBuiltIn && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              openBuilder(activeRoutine, e);
+                              setOpenMenuPlanId(null);
+                            }}
+                            className="w-full px-3.5 py-2.5 rounded-xl hover:bg-[#171920] text-gray-200 text-sm font-bold flex items-center gap-2.5 cursor-pointer"
+                          >
+                            <EditIcon />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuPlanId(null);
+                            if (!activeRoutine.isBuiltIn) setPlanToDelete(activeRoutine);
+                          }}
+                          disabled={activeRoutine.isBuiltIn}
+                          className={`w-full px-3.5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2.5 ${
+                            activeRoutine.isBuiltIn
+                              ? 'text-gray-600 cursor-not-allowed'
+                              : 'hover:bg-[#171920] text-red-400 cursor-pointer'
+                          }`}
+                        >
+                          <TrashIcon />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <h2 className="text-2xl font-bold text-white tracking-tight pt-3 pb-1 px-1">{activeRoutine.name}</h2>
+
+                <div className="space-y-4">
+                  {activeDays.map((day, idx) => {
+                    const isLive = activeWorkout?.dayId === day.id;
+                    const isDone = doneDayIdsThisWeek.has(day.id);
+                    const shortName = day.title.includes(':') ? day.title.split(':')[1].trim() : day.title;
+                    return (
+                      <button
+                        key={day.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab(day.id);
+                          setMainTab('workout');
+                        }}
+                        className={`w-full text-left rounded-3xl p-5 flex items-center justify-between gap-3 cursor-pointer ${NEU_CARD} ${NEU_BTN_PRESS} ${
+                          isLive ? 'ring-1 ring-emerald-400/50' : ''
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold uppercase tracking-wider text-[#ff2e93]">
+                              Day {ROMAN[idx] || idx + 1}
+                            </span>
+                            {isLive && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                                Active
+                              </span>
+                            )}
+                            {!isLive && isDone && (
+                              <span className="text-xs font-medium text-emerald-400">Done this week</span>
+                            )}
+                          </div>
+                          <h3 className="text-lg font-semibold text-white mt-0.5 leading-snug break-words">{shortName}</h3>
+                          <p className="text-xs text-gray-300 mt-0.5">{day.exercises.length} exercises</p>
+                        </div>
+                        <div className={`h-10 w-10 rounded-xl ${NEU_INSET} flex items-center justify-center text-gray-400 shrink-0`}>
+                          <ChevronRightIcon />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* === WORKOUT TAB === */}
+            {mainTab === 'workout' && (
+              <div className="space-y-4">
+                {!isSessionActive ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setMainTab('days')}
+                      className={`min-h-[44px] px-4 rounded-2xl ${NEU_BTN} text-gray-200 font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer`}
+                    >
+                      <ChevronLeftIcon />
+                      <span>All Days</span>
+                    </button>
+
+                    <div className={`${NEU_CARD} rounded-3xl p-5 space-y-4`}>
+                      <div className="flex items-baseline justify-between gap-2 pt-1 pb-1">
+                        <h2 className="text-2xl font-bold text-white tracking-tight">
+                          {selectedDay.title.split(':')[1]?.trim() || selectedDay.title}
+                        </h2>
+                        <span className="text-sm font-medium text-gray-400">{selectedDay.exercises.length} exercises</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => initiateStart(selectedDay.id)}
+                        className={`w-full min-h-[58px] rounded-2xl bg-gradient-to-r from-[#d41c78] to-[#b01060] hover:from-[#e02482] hover:to-[#c2146b] text-white font-semibold text-base tracking-wide flex items-center justify-center gap-2.5 border border-pink-400/20 cursor-pointer ${NEU_BTN_PRESS}`}
+                      >
+                        <PlayIcon />
+                        <span>Start Workout</span>
+                      </button>
+                    </div>
+
+                    {selectedDay.exercises.map((ex) => (
+                      <div key={ex.id} className={`${NEU_CARD} rounded-3xl p-4 flex items-start justify-between gap-2`}>
+                        <div className="min-w-0">
+                          <h3 className="text-lg font-semibold text-white leading-snug">{ex.name}</h3>
+                          <p className="text-sm font-normal text-gray-400 mt-0.5">
+                            {ex.sets} sets × {ex.reps} reps
+                          </p>
+                        </div>
+                        <span className={`h-9 px-3 inline-flex items-center gap-1.5 rounded-xl ${NEU_INSET} text-indigo-300 text-xs font-medium shrink-0`}>
+                          <ClockIcon />
+                          {formatShortTimer(getTimerSec(ex))}
+                        </span>
+                      </div>
+                    ))}
+                  </>
+                ) : (() => {
+                  const safeIdx = Math.min(currentExIdx, Math.max(0, selectedDay.exercises.length - 1));
+                  const ex = selectedDay.exercises[safeIdx];
+                  const noteOpen = !!expandedNotes[ex.id];
+                  const noteText = store.userNotes[ex.id] ?? ex.note ?? '';
+                  return (
+                    <div
+                      className="min-h-[calc(100vh-11.5rem)] flex flex-col justify-between gap-4"
+                      onTouchStart={handleSwipeStart}
+                      onTouchEnd={handleSwipeEnd}
+                    >
+                      <div className={`${NEU_CARD} rounded-3xl p-3.5 space-y-3`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateStore({ completedSets: clearDayChecks(selectedDay) });
+                              setActiveWorkout(null);
+                              setCurrentExIdx(0);
+                            }}
+                            className={`min-h-[44px] px-4 rounded-xl ${NEU_BTN} text-gray-300 font-medium text-xs cursor-pointer`}
+                          >
+                            Cancel
+                          </button>
+
+                          <span className="text-xs font-semibold uppercase tracking-wider text-gray-300 tabular-nums">
+                            {safeIdx + 1} / {selectedDay.exercises.length}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => finishDay(selectedDay.id)}
+                            className={`min-h-[44px] px-4 rounded-xl bg-gradient-to-r from-[#ff2e93] to-[#ff1493] text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer ${NEU_BTN_PRESS}`}
+                          >
+                            <CheckCircleIcon />
+                            <span>Finish · {formatDuration(activeWorkout.durationSec)}</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-center gap-1.5">
+                          {selectedDay.exercises.map((item, idx) => {
+                            const allDone = Array.from({ length: item.sets }).every(
+                              (_, sIdx) => !!store.completedSets[`${item.id}_set_${sIdx}`]
+                            );
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => setCurrentExIdx(idx)}
+                                aria-label={`Go to ${item.name}`}
+                                className={`h-2 rounded-full transition-all cursor-pointer ${
+                                  idx === safeIdx
+                                    ? 'w-7 bg-gradient-to-r from-[#ff2e93] to-[#ff1493]'
+                                    : allDone
+                                    ? 'w-2.5 bg-emerald-400'
+                                    : 'w-2.5 bg-gray-600'
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className={`flex-1 ${NEU_CARD} rounded-3xl p-5 flex flex-col gap-4`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h2 className="text-2xl font-bold text-white leading-tight break-words">{ex.name}</h2>
+                            <p className="text-sm font-normal text-gray-300 mt-1">
+                              {ex.sets} sets × {ex.reps} reps
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {editingTimerExId === ex.id ? (
+                              <div className={`flex items-center gap-1 ${NEU_INSET} p-1 rounded-xl`}>
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  min="0"
+                                  max="59"
+                                  value={timerDraft.m}
+                                  onChange={(e) => setTimerDraft((t) => ({ ...t, m: e.target.value }))}
+                                  className="w-8 bg-transparent text-sm font-bold text-indigo-300 text-center py-1 focus:outline-none"
+                                />
+                                <span className="text-xs text-gray-400">m</span>
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  min="0"
+                                  max="59"
+                                  value={timerDraft.s}
+                                  onChange={(e) => setTimerDraft((t) => ({ ...t, s: e.target.value }))}
+                                  className="w-8 bg-transparent text-sm font-bold text-indigo-300 text-center py-1 focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const total = Math.max(
+                                      5,
+                                      (parseInt(timerDraft.m, 10) || 0) * 60 + (parseInt(timerDraft.s, 10) || 0)
+                                    );
+                                    setField('customExerciseTimers', ex.id, total);
+                                    setEditingTimerExId(null);
+                                  }}
+                                  className="px-2.5 py-1 bg-indigo-500 text-white text-xs font-bold rounded-lg cursor-pointer"
+                                >
+                                  OK
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const sec = getTimerSec(ex);
+                                  setTimerDraft({ m: Math.floor(sec / 60), s: sec % 60 });
+                                  setEditingTimerExId(ex.id);
+                                }}
+                                className={`h-10 px-3 inline-flex items-center gap-1.5 rounded-xl ${NEU_BTN} text-indigo-300 text-xs font-bold cursor-pointer`}
+                              >
+                                <ClockIcon />
+                                {formatShortTimer(getTimerSec(ex))}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setExpandedNotes((p) => ({ ...p, [ex.id]: !p[ex.id] }))}
+                              className={`h-10 w-10 flex items-center justify-center rounded-xl cursor-pointer ${
+                                noteOpen ? `${NEU_INSET} text-[#ff2e93]` : `${NEU_BTN} text-gray-400 hover:text-gray-200`
+                              }`}
+                              aria-label="Toggle notes"
+                            >
+                              <EditIcon />
+                            </button>
+                          </div>
+                        </div>
+
+                        {noteOpen && (
+                          <textarea
+                            rows={2}
+                            value={noteText}
+                            onChange={(e) => setField('userNotes', ex.id, e.target.value)}
+                            placeholder="Add form cue or note..."
+                            className={`w-full ${NEU_INSET} rounded-2xl p-3 text-sm text-gray-100 focus:outline-none focus:ring-1 focus:ring-[#ff1493]/50`}
+                          />
+                        )}
+
+                        <div className="space-y-3 flex-1">
+                          {Array.from({ length: ex.sets }).map((_, i) => {
+                            const key = `${ex.id}_set_${i}`;
+                            const done = !!store.completedSets[key];
+                            return (
+                              <div
+                                key={i}
+                                className={`rounded-2xl p-3.5 space-y-3 transition-all ${
+                                  done ? `${NEU_INSET} ring-1 ring-[#ff1493]/50` : NEU_INSET
+                                }`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                                    Set {i + 1}
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                  <div className="space-y-1.5">
+                                    <label className="block text-xs font-medium text-gray-300 text-center">
+                                      Weight (kg)
+                                    </label>
+                                    <div className="flex items-center justify-between bg-[#222631] border border-white/[0.06] rounded-xl p-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustField('setWeights', key, -2.5, true)}
+                                        className={`w-11 h-11 flex items-center justify-center rounded-lg ${NEU_BTN} text-gray-200 cursor-pointer`}
+                                        aria-label="Decrease weight"
+                                      >
+                                        <MinusIcon />
+                                      </button>
+                                      <input
+                                        type="number"
+                                        inputMode="decimal"
+                                        step="0.5"
+                                        min="0"
+                                        value={store.setWeights[key] || ''}
+                                        onChange={(e) => setField('setWeights', key, e.target.value)}
+                                        placeholder="0"
+                                        className="w-12 bg-transparent text-base font-semibold text-white text-center focus:outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustField('setWeights', key, 2.5, true)}
+                                        className={`w-11 h-11 flex items-center justify-center rounded-lg ${NEU_BTN} text-gray-200 cursor-pointer`}
+                                        aria-label="Increase weight"
+                                      >
+                                        <PlusIcon />
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-1.5">
+                                    <label className="block text-xs font-medium text-gray-300 text-center">
+                                      Reps
+                                    </label>
+                                    <div className="flex items-center justify-between bg-[#222631] border border-white/[0.06] rounded-xl p-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustField('setReps', key, -1, false)}
+                                        className={`w-11 h-11 flex items-center justify-center rounded-lg ${NEU_BTN} text-gray-200 cursor-pointer`}
+                                        aria-label="Decrease reps"
+                                      >
+                                        <MinusIcon />
+                                      </button>
+                                      <input
+                                        type="number"
+                                        inputMode="numeric"
+                                        min="0"
+                                        value={store.setReps[key] || ''}
+                                        onChange={(e) => setField('setReps', key, e.target.value)}
+                                        placeholder="0"
+                                        className="w-10 bg-transparent text-base font-semibold text-white text-center focus:outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustField('setReps', key, 1, false)}
+                                        className={`w-11 h-11 flex items-center justify-center rounded-lg ${NEU_BTN} text-gray-200 cursor-pointer`}
+                                        aria-label="Increase reps"
+                                      >
+                                        <PlusIcon />
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSet(ex, i)}
+                                  className={`w-full min-h-[48px] rounded-xl font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer ${
+                                    done
+                                      ? 'bg-gradient-to-r from-[#ff2e93] to-[#ff1493] text-white'
+                                      : `${NEU_BTN} text-gray-200`
+                                  }`}
+                                >
+                                  <CheckIcon />
+                                  <span>{done ? 'Completed' : 'Complete Set'}</span>
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* === INSIGHTS TAB === */}
+            {mainTab === 'insights' && (() => {
+              const allLogs = Object.entries(store.completedWorkoutLogs)
+                .flatMap(([dateKey, logs]) => logs.map((l) => ({ ...l, dateKey })))
+                .sort((a, b) => Number(b.id) - Number(a.id));
+
+              const totalDurationSec = allLogs.reduce((sum, l) => sum + (l.durationSec || 0), 0);
+              const avgDurationMin = totalWorkouts > 0 ? Math.round(totalDurationSec / totalWorkouts / 60) : 0;
+              const totalSetsAllTime = allLogs.reduce((sum, l) => sum + (l.setsCompleted || 0), 0);
+              const weeklyGoal = store.weeklyWorkoutGoal || Math.max(1, activeDays.length);
+              const weeklyPct = Math.min(100, Math.round((workoutsThisWeek / weeklyGoal) * 100));
+
+              const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+              const dailyVolume = dayLabels.map((_, idx) => {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + idx);
+                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const vol = (store.completedWorkoutLogs[key] || []).reduce((s, l) => s + (l.sessionVolumeKg || 0), 0);
+                return { label: dayLabels[idx], vol };
+              });
+              const maxDailyVol = Math.max(100, ...dailyVolume.map((d) => d.vol));
+
+              const ringRadius = 40;
+              const ringCirc = 2 * Math.PI * ringRadius;
+              const ringOffset = ringCirc - (weeklyPct / 100) * ringCirc;
+
+              return (
+                <div className="min-h-[calc(100vh-11rem)] flex flex-col justify-between gap-4">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-3 pt-3 pb-1 px-1">
+                      <h2 className="text-2xl font-bold text-white tracking-tight">Insights</h2>
+                      <button
+                        type="button"
+                        onClick={() => setMainTab('calendar')}
+                        className={`h-10 px-3.5 rounded-2xl ${NEU_BTN} text-xs font-bold text-gray-200 flex items-center gap-1.5 cursor-pointer`}
+                      >
+                        <CalendarIcon />
+                        <span>History</span>
+                      </button>
+                    </div>
+
+                    <div className={`${NEU_CARD} rounded-3xl p-5 flex items-center justify-between gap-4`}>
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-orange-400">
+                          <FireIcon />
+                          <span>This Week</span>
+                        </div>
+                        <div className="text-4xl font-black text-white tabular-nums leading-none">
+                          {workoutsThisWeek}
+                          <span className="text-lg font-bold text-gray-500"> / {weeklyGoal}</span>
+                        </div>
+                        <p className="text-xs font-semibold text-gray-400">
+                          {workoutsThisWeek >= weeklyGoal
+                            ? 'Weekly goal smashed!'
+                            : `${weeklyGoal - workoutsThisWeek} workout${weeklyGoal - workoutsThisWeek === 1 ? '' : 's'} left this week`}
+                        </p>
+                      </div>
+
+                      <div className={`relative w-24 h-24 shrink-0 rounded-full ${NEU_INSET} flex items-center justify-center`}>
+                        <svg className="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+                          <circle cx="50" cy="50" r={ringRadius} fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="10" />
+                          <circle
+                            cx="50"
+                            cy="50"
+                            r={ringRadius}
+                            fill="none"
+                            stroke="url(#gainzNeuRing)"
+                            strokeWidth="10"
+                            strokeLinecap="round"
+                            strokeDasharray={ringCirc}
+                            strokeDashoffset={ringOffset}
+                            className="transition-all duration-700"
+                          />
+                          <defs>
+                            <linearGradient id="gainzNeuRing" x1="0%" y1="0%" x2="100%" y2="100%">
+                              <stop offset="0%" stopColor="#ff66b2" />
+                              <stop offset="100%" stopColor="#ff1493" />
+                            </linearGradient>
+                          </defs>
+                        </svg>
+                        <span className="absolute text-lg font-black text-white tabular-nums">{weeklyPct}%</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className={`${NEU_CARD} rounded-2xl p-3.5 text-center space-y-1`}>
+                        <div className="flex justify-center"><ActivityIcon /></div>
+                        <div className="text-lg font-black text-white tabular-nums leading-tight">
+                          {totalVolumeKg >= 1000 ? `${(totalVolumeKg / 1000).toFixed(1)}t` : `${Math.round(totalVolumeKg)}`}
+                        </div>
+                        <div className="text-xs font-bold text-gray-400">Volume</div>
+                      </div>
+                      <div className={`${NEU_CARD} rounded-2xl p-3.5 text-center space-y-1`}>
+                        <div className="flex justify-center"><CheckCircleIcon /></div>
+                        <div className="text-lg font-black text-emerald-400 tabular-nums leading-tight">
+                          {totalWorkouts}
+                        </div>
+                        <div className="text-xs font-bold text-gray-400">Sessions</div>
+                      </div>
+                      <div className={`${NEU_CARD} rounded-2xl p-3.5 text-center space-y-1`}>
+                        <div className="flex justify-center text-indigo-400"><ClockIcon /></div>
+                        <div className="text-lg font-black text-white tabular-nums leading-tight">
+                          {avgDurationMin}m
+                        </div>
+                        <div className="text-xs font-bold text-gray-400">Avg Time</div>
+                      </div>
+                    </div>
+
+                    <div className={`${NEU_CARD} rounded-3xl p-4 space-y-3`}>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-black text-white">Weekly Volume</span>
+                        <span className="text-xs font-bold text-gray-400 tabular-nums">
+                          {Math.round(dailyVolume.reduce((s, d) => s + d.vol, 0)).toLocaleString()} kg
+                        </span>
+                      </div>
+                      <div className="h-28 flex items-end justify-between gap-2 pt-2">
+                        {dailyVolume.map((d) => {
+                          const barPct = d.vol > 0 ? Math.max(12, Math.round((d.vol / maxDailyVol) * 100)) : 8;
+                          return (
+                            <div key={d.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                              <div className={`w-full flex-1 flex items-end rounded-xl overflow-hidden ${NEU_INSET} p-0.5`}>
+                                <div
+                                  className={`w-full rounded-lg transition-all duration-500 ${
+                                    d.vol > 0
+                                      ? 'bg-gradient-to-t from-[#ff1493] to-[#ff66b2]'
+                                      : 'bg-transparent'
+                                  }`}
+                                  style={{ height: `${barPct}%` }}
+                                />
+                              </div>
+                              <span className="text-[11px] font-bold text-gray-400">{d.label}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className={`${NEU_CARD} rounded-3xl p-4 flex items-center justify-between gap-3`}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`h-12 w-12 rounded-2xl ${NEU_INSET} flex items-center justify-center shrink-0`}>
+                          <TrophyIcon />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-black uppercase tracking-wider text-amber-400">Personal Best</div>
+                          <div className="text-base font-extrabold text-white leading-snug break-words">
+                            {maxWeight > 0 ? maxExercise : 'Log a lift to set PR'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-2xl font-black text-[#ff2e93] tabular-nums shrink-0">
+                        {maxWeight > 0 ? `${maxWeight} kg` : '—'}
+                      </div>
+                    </div>
+
+                    {allLogs.length > 0 && (
+                      <div className={`${NEU_CARD} rounded-3xl p-4 space-y-2.5`}>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-black text-white">Recent Sessions</span>
+                          <span className="text-xs font-bold text-gray-500">{totalSetsAllTime} total sets</span>
+                        </div>
+                        <div className="space-y-2.5">
+                          {allLogs.slice(0, 3).map((log) => (
+                            <div key={log.id} className={`${NEU_INSET} rounded-2xl px-3.5 py-3 flex items-center justify-between gap-2`}>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-white truncate">{log.dayTitle}</div>
+                                <div className="text-[11px] font-semibold text-gray-400">
+                                  {formatUkDate(log.dateKey)} · {log.setsCompleted} sets · {Math.round(log.sessionVolumeKg || 0).toLocaleString()} kg
+                                </div>
+                              </div>
+                              <span className="text-xs font-mono font-bold text-emerald-400 shrink-0">
+                                {formatDuration(log.durationSec)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* === CALENDAR TAB === */}
+            {mainTab === 'calendar' && (() => {
+              const monthLabel = calDate.toLocaleString('default', { month: 'long' });
+              const todayNow = new Date();
+              const todayKey = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
+              const activeDateKey = selectedCalDay || todayKey;
+              const activeDayLogs = store.completedWorkoutLogs[activeDateKey] || [];
+
+              let monthSessions = 0;
+              let monthVolume = 0;
+              let monthSets = 0;
+              Object.entries(store.completedWorkoutLogs).forEach(([k, logs]) => {
+                const [y, m] = k.split('-').map(Number);
+                if (y === calYear && m === calMonth + 1) {
+                  logs.forEach((l) => {
+                    monthSessions++;
+                    monthVolume += l.sessionVolumeKg || 0;
+                    monthSets += l.setsCompleted || 0;
+                  });
+                }
+              });
+
+              return (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-3 pt-3 pb-1 px-1">
+                    <h2 className="text-2xl font-bold text-white tracking-tight">Calendar</h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCalDate(new Date());
+                        setSelectedCalDay(todayKey);
+                      }}
+                      className={`px-3.5 py-2 rounded-xl ${NEU_BTN} text-xs font-bold text-[#ff2e93] cursor-pointer`}
+                    >
+                      Today
+                    </button>
+                  </div>
+
+                  <div className={`${NEU_CARD} rounded-3xl p-4 space-y-3`}>
+                    <div className="flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setCalDate(new Date(calYear, calMonth - 1, 1))}
+                        className={`h-10 w-10 rounded-xl ${NEU_BTN} flex items-center justify-center text-gray-300 cursor-pointer`}
+                        aria-label="Previous month"
+                      >
+                        <ChevronLeftIcon />
+                      </button>
+                      <div className="text-base font-black text-white">
+                        {monthLabel} {calYear}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCalDate(new Date(calYear, calMonth + 1, 1))}
+                        className={`h-10 w-10 rounded-xl ${NEU_BTN} flex items-center justify-center text-gray-300 cursor-pointer`}
+                        aria-label="Next month"
+                      >
+                        <ChevronRightIcon />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5 pt-1">
+                      <div className={`${NEU_INSET} rounded-2xl py-2.5 text-center`}>
+                        <div className="text-lg font-black text-emerald-400 tabular-nums">{monthSessions}</div>
+                        <div className="text-[11px] font-bold text-gray-400">Sessions</div>
+                      </div>
+                      <div className={`${NEU_INSET} rounded-2xl py-2.5 text-center`}>
+                        <div className="text-lg font-black text-white tabular-nums">
+                          {monthVolume >= 1000 ? `${(monthVolume / 1000).toFixed(1)}t` : Math.round(monthVolume)}
+                        </div>
+                        <div className="text-[11px] font-bold text-gray-400">Volume</div>
+                      </div>
+                      <div className={`${NEU_INSET} rounded-2xl py-2.5 text-center`}>
+                        <div className="text-lg font-black text-[#ff2e93] tabular-nums">{monthSets}</div>
+                        <div className="text-[11px] font-bold text-gray-400">Sets</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className={`${NEU_CARD} rounded-3xl p-4 space-y-2.5`}>
+                    <div className="grid grid-cols-7 gap-1 text-center">
+                      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                        <span key={i} className="text-xs font-bold text-gray-400 py-1">
+                          {d}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-7 gap-2">
+                      {Array.from({ length: firstWeekday }).map((_, i) => (
+                        <div key={`e-${i}`} className="h-11" />
+                      ))}
+                      {Array.from({ length: daysInMonth }).map((_, i) => {
+                        const dayNum = i + 1;
+                        const key = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                        const logs = store.completedWorkoutLogs[key] || [];
+                        const hasWorkout = logs.length > 0;
+                        const isSelected = activeDateKey === key;
+                        const isToday = key === todayKey;
+                        return (
+                          <button
+                            key={dayNum}
+                            type="button"
+                            onClick={() => setSelectedCalDay(key)}
+                            className={`h-11 rounded-2xl flex flex-col items-center justify-center cursor-pointer ${
+                              hasWorkout
+                                ? 'bg-gradient-to-br from-[#ff2e93] to-[#ff1493] text-white'
+                                : isToday
+                                ? `${NEU_INSET} text-[#ff66b2]`
+                                : `${NEU_BTN} text-gray-300`
+                            } ${isSelected ? 'ring-2 ring-[#ff1493]' : ''}`}
+                          >
+                            <span className="text-xs font-black tabular-nums leading-none">{dayNum}</span>
+                            {hasWorkout && (
+                              <div className="flex gap-0.5 mt-1">
+                                {Array.from({ length: Math.min(3, logs.length) }).map((_, di) => (
+                                  <span key={di} className="w-1 h-1 rounded-full bg-emerald-300" />
+                                ))}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className={`${NEU_CARD} rounded-3xl p-4 space-y-3`}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-black text-[#ff2e93]">{formatUkDate(activeDateKey)}</span>
+                      <span className="text-xs font-bold text-gray-500">
+                        {activeDayLogs.length} logged
+                      </span>
+                    </div>
+                    {activeDayLogs.length > 0 ? (
+                      <div className="space-y-2.5">
+                        {activeDayLogs.map((log) => (
+                          <div key={log.id} className={`${NEU_INSET} rounded-2xl p-3.5 flex items-center justify-between gap-2`}>
+                            <div className="min-w-0">
+                              <div className="text-sm font-extrabold text-white truncate">{log.dayTitle}</div>
+                              <div className="text-xs text-gray-400 mt-0.5">
+                                {log.setsCompleted} sets · {Math.round(log.sessionVolumeKg || 0).toLocaleString()} kg
+                              </div>
+                            </div>
+                            <span className="text-xs font-mono font-bold text-emerald-400 shrink-0">
+                              {formatDuration(log.durationSec)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-sm text-gray-400 text-center py-4">Rest day — no workouts logged</div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* === AI TAB === */}
+            {mainTab === 'ai' && (
+              <div className="min-h-[calc(100vh-11rem)] flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-3 pt-3 pb-1 px-1">
+                  <h2 className="text-2xl font-bold text-white tracking-tight">AI Coach</h2>
+                  <span className={`px-3 py-1 rounded-full ${NEU_INSET} text-[#ff66b2] text-[11px] font-semibold uppercase tracking-wider`}>
+                    Coming Soon
+                  </span>
+                </div>
+
+                <div className={`flex-1 ${NEU_CARD} rounded-3xl p-5 flex flex-col justify-between gap-5`}>
+                  <div className="space-y-4">
+                    <div className={`h-14 w-14 rounded-2xl ${NEU_INSET} flex items-center justify-center text-[#ff2e93]`}>
+                      <SparklesIcon />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <h3 className="text-xl font-black text-white">Import AI Workouts</h3>
+                      <p className="text-sm text-gray-300 leading-relaxed">
+                        Soon you'll be able to describe your goals or paste a routine from AI and turn it straight into a Gainz workout plan.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2.5 pt-1">
+                      <div className="text-xs font-black uppercase tracking-wider text-gray-400">
+                        Example Prompts
+                      </div>
+                      {[
+                        'Build a 4-day Upper / Lower hypertrophy split',
+                        '3-day strength plan with 45 min sessions',
+                        'Full-body dumbbell workout for home',
+                      ].map((prompt) => (
+                        <div
+                          key={prompt}
+                          className={`${NEU_INSET} rounded-2xl px-4 py-3 text-sm font-semibold text-gray-300`}
+                        >
+                          “{prompt}”
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-2">
+                    <textarea
+                      rows={3}
+                      disabled
+                      placeholder="Ask AI to generate a workout plan..."
+                      className={`w-full ${NEU_INSET} rounded-2xl p-3.5 text-sm text-gray-400 placeholder-gray-600 resize-none opacity-80 cursor-not-allowed`}
+                    />
+                    <button
+                      type="button"
+                      disabled
+                      className={`w-full min-h-[52px] rounded-2xl ${NEU_BTN} text-gray-500 font-black text-sm flex items-center justify-center gap-2 cursor-not-allowed`}
+                    >
+                      <SparklesIcon />
+                      <span>Generate Workout</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* --- Plan Builder Modal --- */}
+          {builder && (
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex flex-col justify-end sm:justify-center p-0 sm:p-4">
+              <div className="bg-[#1b1e26] border border-white/[0.08] rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col mx-auto overflow-hidden">
+                <div className="p-4 flex items-center justify-between border-b border-white/[0.06]">
+                  <h3 className="text-lg font-black text-white">{builder.editingId ? 'Edit Plan' : 'New Workout Plan'}</h3>
+                  <button
+                    type="button"
+                    onClick={() => setBuilder(null)}
+                    className={`h-10 w-10 flex items-center justify-center rounded-xl ${NEU_BTN} text-gray-300 cursor-pointer`}
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                  {builder.error && (
+                    <div className={`p-3 rounded-xl ${NEU_INSET} text-red-400 text-xs font-bold`}>
+                      {builder.error}
+                    </div>
+                  )}
+
+                  <input
+                    type="text"
+                    value={builder.name}
+                    onChange={(e) => setBuilder((b) => ({ ...b, name: e.target.value, error: '' }))}
+                    placeholder="Plan name (e.g. Upper / Lower)"
+                    className={`w-full ${NEU_INSET} rounded-2xl px-4 py-3 text-base font-bold text-white focus:outline-none focus:ring-1 focus:ring-[#ff1493]/50`}
+                  />
+
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    {builder.days.map((d, di) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setBuilder((b) => ({ ...b, dayIdx: di }))}
+                        className={`min-h-[42px] px-4 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer ${
+                          builder.dayIdx === di
+                            ? 'bg-gradient-to-r from-[#ff2e93] to-[#ff1493] text-white'
+                            : `${NEU_BTN} text-gray-400`
+                        }`}
+                      >
+                        Day {ROMAN[di] || di + 1}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBuilder((b) => ({
+                          ...b,
+                          days: [...b.days, emptyDay(b.days.length + 1)],
+                          dayIdx: b.days.length,
+                        }))
+                      }
+                      className={`min-h-[42px] px-4 rounded-xl ${NEU_BTN} text-[#ff2e93] text-xs font-extrabold whitespace-nowrap cursor-pointer`}
+                    >
+                      + Day
+                    </button>
+                  </div>
+
+                  {builder.days[builder.dayIdx] && (
+                    <div className={`${NEU_CARD} rounded-2xl p-4 space-y-3`}>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={builder.days[builder.dayIdx].title}
+                          onChange={(e) =>
+                            setBuilder((b) => ({
+                              ...b,
+                              days: b.days.map((d, di) => (di === b.dayIdx ? { ...d, title: e.target.value } : d)),
+                            }))
+                          }
+                          className={`flex-1 ${NEU_INSET} rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none`}
+                        />
+                        {builder.days.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBuilder((b) => {
+                                const next = b.days.filter((_, di) => di !== b.dayIdx);
+                                return { ...b, days: next, dayIdx: Math.max(0, b.dayIdx - 1) };
+                              })
+                            }
+                            className={`h-11 w-11 flex items-center justify-center rounded-xl ${NEU_BTN} text-red-400 cursor-pointer`}
+                          >
+                            <TrashIcon />
+                          </button>
+                        )}
+                      </div>
+
+                      {builder.days[builder.dayIdx].exercises.map((ex, ei) => (
+                        <div key={ex.id} className={`${NEU_INSET} rounded-xl p-3 space-y-2`}>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={ex.name}
+                              onChange={(e) =>
+                                setBuilder((b) => ({
+                                  ...b,
+                                  days: b.days.map((d, di) =>
+                                    di !== b.dayIdx
+                                      ? d
+                                      : {
+                                          ...d,
+                                          exercises: d.exercises.map((x, xi) =>
+                                            xi === ei ? { ...x, name: e.target.value } : x
+                                          ),
+                                        }
+                                  ),
+                                }))
+                              }
+                              placeholder={`Exercise ${ei + 1}`}
+                              className="flex-1 bg-[#222631] border border-white/[0.06] rounded-lg px-3 py-2 text-sm font-bold text-white focus:outline-none"
+                            />
+                            {builder.days[builder.dayIdx].exercises.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setBuilder((b) => ({
+                                    ...b,
+                                    days: b.days.map((d, di) =>
+                                      di !== b.dayIdx
+                                        ? d
+                                        : { ...d, exercises: d.exercises.filter((_, xi) => xi !== ei) }
+                                    ),
+                                  }))
+                                }
+                                className={`h-10 w-10 flex items-center justify-center rounded-lg ${NEU_BTN} text-red-400 cursor-pointer`}
+                                aria-label="Remove exercise"
+                              >
+                                <TrashIcon />
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2">
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-medium text-gray-400 text-center">
+                                Sets
+                              </label>
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min="1"
+                                max="12"
+                                value={ex.sets}
+                                onChange={(e) =>
+                                  setBuilder((b) => ({
+                                    ...b,
+                                    days: b.days.map((d, di) =>
+                                      di !== b.dayIdx
+                                        ? d
+                                        : {
+                                            ...d,
+                                            exercises: d.exercises.map((x, xi) =>
+                                              xi === ei ? { ...x, sets: e.target.value } : x
+                                            ),
+                                          }
+                                    ),
+                                  }))
+                                }
+                                placeholder="Sets"
+                                className="w-full bg-[#222631] border border-white/[0.06] rounded-lg px-2 py-2 text-xs font-bold text-white text-center focus:outline-none"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-medium text-gray-400 text-center">
+                                Reps
+                              </label>
+                              <input
+                                type="text"
+                                value={ex.reps}
+                                onChange={(e) =>
+                                  setBuilder((b) => ({
+                                    ...b,
+                                    days: b.days.map((d, di) =>
+                                      di !== b.dayIdx
+                                        ? d
+                                        : {
+                                            ...d,
+                                            exercises: d.exercises.map((x, xi) =>
+                                              xi === ei ? { ...x, reps: e.target.value } : x
+                                            ),
+                                          }
+                                    ),
+                                  }))
+                                }
+                                placeholder="Reps"
+                                className="w-full bg-[#222631] border border-white/[0.06] rounded-lg px-2 py-2 text-xs font-bold text-white text-center focus:outline-none"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[11px] font-medium text-indigo-300/80 text-center">
+                                Rest (m:s)
+                              </label>
+                              <div className="flex items-center justify-center gap-1 bg-[#222631] border border-white/[0.06] rounded-lg px-1.5 py-2">
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  min="0"
+                                  max="59"
+                                  value={Math.floor((parseInt(ex.defaultTimerSec, 10) || 0) / 60)}
+                                  onChange={(e) => {
+                                    const mins = Math.max(0, Math.min(59, parseInt(e.target.value, 10) || 0));
+                                    const secs = (parseInt(ex.defaultTimerSec, 10) || 0) % 60;
+                                    setBuilder((b) => ({
+                                      ...b,
+                                      days: b.days.map((d, di) =>
+                                        di !== b.dayIdx
+                                          ? d
+                                          : {
+                                              ...d,
+                                              exercises: d.exercises.map((x, xi) =>
+                                                xi === ei ? { ...x, defaultTimerSec: mins * 60 + secs } : x
+                                              ),
+                                            }
+                                      ),
+                                    }));
+                                  }}
+                                  aria-label="Rest minutes"
+                                  className="w-7 bg-transparent text-xs font-bold text-indigo-300 text-center focus:outline-none tabular-nums"
+                                />
+                                <span className="text-[11px] font-bold text-gray-500">:</span>
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  min="0"
+                                  max="59"
+                                  value={String((parseInt(ex.defaultTimerSec, 10) || 0) % 60).padStart(2, '0')}
+                                  onChange={(e) => {
+                                    const mins = Math.floor((parseInt(ex.defaultTimerSec, 10) || 0) / 60);
+                                    const secs = Math.max(0, Math.min(59, parseInt(e.target.value, 10) || 0));
+                                    setBuilder((b) => ({
+                                      ...b,
+                                      days: b.days.map((d, di) =>
+                                        di !== b.dayIdx
+                                          ? d
+                                          : {
+                                              ...d,
+                                              exercises: d.exercises.map((x, xi) =>
+                                                xi === ei ? { ...x, defaultTimerSec: mins * 60 + secs } : x
+                                              ),
+                                            }
+                                      ),
+                                    }));
+                                  }}
+                                  aria-label="Rest seconds"
+                                  className="w-7 bg-transparent text-xs font-bold text-indigo-300 text-center focus:outline-none tabular-nums"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setBuilder((b) => ({
+                            ...b,
+                            days: b.days.map((d, di) =>
+                              di !== b.dayIdx ? d : { ...d, exercises: [...d.exercises, emptyExercise()] }
+                            ),
+                          }))
+                        }
+                        className={`w-full min-h-[44px] rounded-xl ${NEU_BTN} text-[#ff2e93] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer`}
+                      >
+                        <PlusIcon />
+                        <span>Add Exercise</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 flex gap-3 border-t border-white/[0.06]">
+                  <button
+                    type="button"
+                    onClick={() => setBuilder(null)}
+                    className={`min-h-[48px] px-5 rounded-xl ${NEU_BTN} text-gray-300 font-bold text-sm cursor-pointer`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveBuilder}
+                    className="flex-1 min-h-[48px] rounded-xl bg-gradient-to-r from-[#ff2e93] to-[#ff1493] text-white font-black text-sm cursor-pointer"
+                  >
+                    Save Plan
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* --- Settings Modal --- */}
+          {showSettingsModal && (
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className={`${NEU_CARD} rounded-3xl max-w-sm w-full p-6 space-y-5`}>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-black text-white">Settings</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowSettingsModal(false)}
+                    className={`h-9 w-9 flex items-center justify-center rounded-xl ${NEU_BTN} text-gray-300 hover:text-white cursor-pointer`}
+                    aria-label="Close settings"
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-sm font-extrabold text-white">Weekly Workout Goal</div>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      How many days per week do you want to train?
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-2">
+                    {[1, 2, 3, 4, 5, 6, 7].map((days) => {
+                      const currentGoal = store.weeklyWorkoutGoal || Math.max(1, activeDays.length);
+                      const isActive = currentGoal === days;
+                      return (
+                        <button
+                          key={days}
+                          type="button"
+                          onClick={() => updateStore({ weeklyWorkoutGoal: days })}
+                          className={`h-11 rounded-xl text-sm font-black cursor-pointer ${
+                            isActive
+                              ? 'bg-gradient-to-r from-[#ff2e93] to-[#ff1493] text-white'
+                              : `${NEU_BTN} text-gray-400 hover:text-white`
+                          }`}
+                        >
+                          {days}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="text-center text-xs font-bold text-[#ff2e93]">
+                    {store.weeklyWorkoutGoal || Math.max(1, activeDays.length)}{' '}
+                    {(store.weeklyWorkoutGoal || Math.max(1, activeDays.length)) === 1 ? 'day' : 'days'} / week
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-white/[0.06] space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSettingsModal(false);
+                      setShowClearModal(true);
+                    }}
+                    className={`w-full min-h-[48px] px-5 rounded-2xl ${NEU_BTN} text-red-400 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer`}
+                  >
+                    <TrashIcon />
+                    <span>Reset All Data</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsModal(false)}
+                  className="w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-[#ff2e93] to-[#ff1493] text-white font-black text-sm cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* --- Confirm Modals --- */}
+          {planToDelete && (
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className={`${NEU_CARD} rounded-3xl max-w-sm w-full p-6 space-y-4`}>
+                <h3 className="text-lg font-black text-white">Delete Plan?</h3>
+                <p className="text-sm text-gray-400">
+                  Remove <strong className="text-white">{planToDelete.name}</strong>? Your history stays intact.
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPlanToDelete(null)}
+                    className={`flex-1 min-h-[48px] rounded-xl ${NEU_BTN} text-gray-300 font-bold text-sm cursor-pointer`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateStore({ customRoutines: store.customRoutines.filter((r) => r.id !== planToDelete.id) });
+                      if (selectedRoutineId === planToDelete.id) {
+                        setSelectedRoutineId(BUILT_IN_PLAN.id);
+                        setActiveTab('day1');
+                        setMainTab('plans');
+                      }
+                      setPlanToDelete(null);
+                    }}
+                    className="flex-1 min-h-[48px] rounded-xl bg-red-500 text-white font-black text-sm cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {pendingStartDayId && (
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className={`${NEU_CARD} rounded-3xl max-w-sm w-full p-6 space-y-4`}>
+                <h3 className="text-lg font-black text-white">Switch Workout?</h3>
+                <p className="text-sm text-gray-400">
+                  Starting a new day discards your current active timer.
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPendingStartDayId(null)}
+                    className={`flex-1 min-h-[48px] rounded-xl ${NEU_BTN} text-gray-300 font-bold text-sm cursor-pointer`}
+                  >
+                    Keep Current
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startDay(pendingStartDayId)}
+                    className="flex-1 min-h-[48px] rounded-xl bg-gradient-to-r from-[#ff2e93] to-[#ff1493] text-white font-black text-sm cursor-pointer"
+                  >
+                    Switch
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showClearModal && (
+            <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className={`${NEU_CARD} rounded-3xl max-w-sm w-full p-6 space-y-4`}>
+                <h3 className="text-lg font-black text-white">Reset All Data?</h3>
+                <p className="text-sm text-gray-400">
+                  This clears all logged workouts, weights, reps, and custom plans.
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowClearModal(false)}
+                    className={`flex-1 min-h-[48px] rounded-xl ${NEU_BTN} text-gray-300 font-bold text-sm cursor-pointer`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        localStorage.removeItem(STORAGE_KEY);
+                        localStorage.removeItem(ACTIVE_KEY);
+                      } catch {}
+                      setStore({
+                        customRoutines: [],
+                        setWeights: {},
+                        setReps: {},
+                        completedSets: {},
+                        completedWorkoutLogs: {},
+                        userNotes: {},
+                        customExerciseTimers: {},
+                        weeklyWorkoutGoal: null,
+                      });
+                      setActiveWorkout(null);
+                      setSelectedRoutineId(BUILT_IN_PLAN.id);
+                      setActiveTab('day1');
+                      setMainTab('plans');
+                      setSelectedCalDay(null);
+                      setShowClearModal(false);
+                    }}
+                    className="flex-1 min-h-[48px] rounded-xl bg-red-500 text-white font-black text-sm cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Floating Flat Rest Timer */}
+          {rest.active && (
+            <div
+              className={`fixed left-1/2 -translate-x-1/2 w-[94%] max-w-lg ${NEU_CARD} rounded-3xl overflow-hidden z-40`}
+              style={{ bottom: '5.5rem' }}
+            >
+              <div className="w-full h-2 bg-[#14161c]">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    rest.done ? 'bg-emerald-400' : 'bg-gradient-to-r from-[#ff2e93] to-[#ff1493]'
+                  }`}
+                  style={{ width: rest.done ? '100%' : `${restPct}%` }}
+                />
+              </div>
+              <div className="px-4 py-3 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#ff2e93] truncate">
+                    {rest.done ? 'Rest Complete' : rest.name}
+                  </div>
+                  <div
+                    className={`text-3xl font-black font-mono leading-none mt-1 tabular-nums ${
+                      rest.done ? 'text-emerald-400' : 'text-white'
+                    }`}
+                  >
+                    {formatDuration(restSec)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => addRest(30)}
+                    className={`h-12 px-4 ${NEU_BTN} rounded-xl text-sm font-black text-gray-200 cursor-pointer`}
+                  >
+                    +30s
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockAudio();
+                      if (rest.running) {
+                        setRest((p) => ({
+                          ...p,
+                          running: false,
+                          pausedMs: Math.max(0, p.end - Date.now()),
+                          end: null,
+                        }));
+                      } else {
+                        const ms = rest.pausedMs ?? restSec * 1000;
+                        setRest((p) => ({
+                          ...p,
+                          running: true,
+                          end: Date.now() + ms,
+                          pausedMs: null,
+                          done: false,
+                        }));
+                      }
+                    }}
+                    className="h-12 w-12 flex items-center justify-center bg-[#ff1493] hover:bg-[#ff2e93] rounded-xl text-white cursor-pointer"
+                    aria-label={rest.running ? 'Pause timer' : 'Resume timer'}
+                  >
+                    {rest.running ? <PauseIcon /> : <PlayIcon />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRest((p) => ({ ...p, active: false, running: false }))}
+                    className={`h-12 w-10 flex items-center justify-center rounded-xl ${NEU_BTN} text-gray-400 hover:text-white cursor-pointer`}
+                    aria-label="Close timer"
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Flat Bottom Navigation */}
+          <nav className="fixed bottom-0 inset-x-0 z-40 bg-[#1b1e26] border-t border-white/[0.05] px-3 py-2.5">
+            <div className="max-w-lg mx-auto grid grid-cols-4 gap-3">
+              {[
+                { id: 'plans', label: 'Workouts', IconComp: DumbbellIcon },
+                { id: 'insights', label: 'Insights', IconComp: TrendingUpIcon },
+                { id: 'calendar', label: 'Calendar', IconComp: CalendarIcon },
+                { id: 'ai', label: 'AI', IconComp: SparklesIcon },
+              ].map(({ id, label, IconComp }) => {
+                const isTabActive =
+                  id === 'plans'
+                    ? mainTab === 'plans' || mainTab === 'days' || mainTab === 'workout'
+                    : mainTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    onClick={() => setMainTab(id === 'plans' ? lastWorkoutView : id)}
+                    className={`relative min-h-[54px] rounded-2xl flex items-center justify-center cursor-pointer ${
+                      isTabActive ? `${NEU_INSET} text-[#ff2e93]` : `${NEU_BTN} text-gray-500 hover:text-gray-300`
+                    }`}
+                  >
+                    <IconComp />
+                    {id === 'plans' && activeWorkout && (
+                      <span className="absolute top-2.5 right-1/3 w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
