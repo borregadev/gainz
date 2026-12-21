@@ -10,6 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Gainz" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3Ctext x='256' y='276' font-family='Inter,Arial,Helvetica,sans-serif' font-size='380' font-weight='900' fill='%23ff2e93' text-anchor='middle' dominant-baseline='central'%3EG%3C/text%3E%3C/svg%3E" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <title>Gainz</title>
 
@@ -274,6 +275,27 @@
       padding: 0.75rem 0.25rem 0.25rem;
     }
 
+    .plans-hero {
+      padding: 0.25rem 0.25rem 1.25rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .plans-hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .plans-hero-title {
+      margin: 0;
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+
     .section-title {
       margin: 0;
       font-size: 1.5rem;
@@ -494,6 +516,129 @@
       margin-top: 0.125rem;
     }
 
+    /* Days view restyle */
+    .days-hero {
+      padding: 0.25rem 0.25rem 1.25rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .days-hero-top {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .days-hero-title {
+      margin: 1.25rem 0 0;
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      overflow-wrap: anywhere;
+    }
+
+    .days-hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+
+    .days-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.25rem 0.625rem;
+      border-radius: 9999px;
+      background-color: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #9ca3af;
+    }
+
+    .days-pill.pink {
+      color: var(--pink-light);
+      border-color: rgba(255, 46, 147, 0.3);
+    }
+
+    .days-hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.625rem;
+    }
+
+    .days-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.25rem 0.625rem;
+      border-radius: 9999px;
+      background-color: var(--inset);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #d1d5db;
+    }
+
+    .days-pill.pink {
+      color: var(--pink-light);
+      border-color: rgba(255, 46, 147, 0.22);
+    }
+
+    .day-index-badge {
+      width: 2.75rem;
+      height: 2.75rem;
+      border-radius: 1rem;
+      background-color: var(--inset);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      color: var(--pink-bright);
+      font-size: 0.875rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .day-card-styled {
+      width: 100%;
+      text-align: left;
+      border-radius: 1.5rem;
+      padding: 1rem 1.125rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.875rem;
+      cursor: pointer;
+    }
+
+    .day-card-left {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .day-card-styled.is-live .day-index-badge {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #34d399;
+    }
+
+    .day-card-styled.is-done:not(.is-live) .day-index-badge {
+      background: linear-gradient(135deg, #ff2e93, #ff1493);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
     /* Workout preview & active */
     .preview-card {
       border-radius: 1.5rem;
@@ -517,7 +662,7 @@
       width: 100%;
       min-height: 3.625rem;
       border-radius: 1rem;
-      background: linear-gradient(to right, #d41c78, #b01060);
+      background: linear-gradient(135deg, #ff2e93, #ff1493);
       border: 1px solid rgba(244, 114, 182, 0.2);
       color: #ffffff;
       font-weight: 600;
@@ -531,7 +676,8 @@
     }
 
     .start-btn:hover {
-      background: linear-gradient(to right, #e02482, #c2146b);
+      background: linear-gradient(135deg, #ff2e93, #ff1493);
+      filter: brightness(1.06);
     }
 
     .start-btn:active { transform: scale(0.98); }
@@ -807,7 +953,7 @@
     }
 
     .complete-set-btn.done {
-      background: linear-gradient(to right, #ff2e93, #ff1493);
+      background: linear-gradient(135deg, #ff2e93, #ff1493);
       border: 0;
       color: #ffffff;
     }
@@ -1344,12 +1490,17 @@
       width: 3rem;
       border-radius: 0.75rem;
       border: 0;
-      background-color: #ff1493;
+      background: linear-gradient(135deg, #ff2e93, #ff1493);
       color: #ffffff;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
+    }
+
+    .rest-toggle-btn:hover {
+      background: linear-gradient(135deg, #ff2e93, #ff1493);
+      filter: brightness(1.06);
     }
 
     .rest-toggle-btn:hover { background-color: #ff2e93; }
@@ -2133,26 +2284,35 @@
           });
 
           main.appendChild(el('div', { className: 'neu-card week-strip' }, [el('div', { className: 'week-grid' }, stripButtons)]));
-          main.appendChild(el('div', { className: 'section-head' }, [
-            el('h2', { className: 'section-title', textContent: 'Workouts' }),
-            el('button', {
-              type: 'button',
-              className: 'plus-fab pink-grad',
-              'aria-label': 'New Plan',
-              title: 'New Plan',
-              onClick: () => openBuilder(),
-            }, [ICONS.plus()]),
+          const totalPlansCount = allRoutines.length;
+          const totalPlanDays = allRoutines.reduce((sum, p) => sum + (p.days?.length || 0), 0);
+          main.appendChild(el('div', { className: 'plans-hero' }, [
+            el('div', { className: 'plans-hero-row' }, [
+              el('h2', { className: 'plans-hero-title', textContent: 'Workouts' }),
+              el('button', {
+                type: 'button',
+                className: 'plus-fab pink-grad',
+                'aria-label': 'New Plan',
+                title: 'New Plan',
+                onClick: () => openBuilder(),
+              }, [ICONS.plus()]),
+            ]),
           ]));
 
-          const planList = el('div', { className: 'stack-md' });
+          const planList = el('div', { className: 'stack-sm' });
           allRoutines.forEach((plan) => {
             const isPlanActive = state.activeWorkout?.routineId === plan.id;
             const isMenuOpen = state.openMenuPlanId === plan.id;
+            const dayCount = plan.days?.length || 0;
+            const exCount = (plan.days || []).reduce((sum, d) => sum + (d.exercises?.length || 0), 0);
+
+            const meta = [el('span', { className: 'day-kicker', textContent: `${dayCount} ${dayCount === 1 ? 'Day' : 'Days'}` })];
+            if (isPlanActive) meta.push(el('span', { className: 'day-live' }, [el('span', { className: 'ping-dot' }), el('span', { textContent: 'Active' })]));
 
             const card = el('div', {
               role: 'button',
               tabIndex: 0,
-              className: `plan-card neu-card neu-btn${isPlanActive ? ' active-ring' : ''}`,
+              className: `day-card-styled neu-card neu-btn${isPlanActive ? ' active-ring is-live' : ''}`,
               onClick: () => {
                 state.openMenuPlanId = null;
                 state.selectedRoutineId = plan.id;
@@ -2167,14 +2327,15 @@
                 }
               },
             }, [
-              el('div', { className: 'plan-title-row' }, [
-                el('span', { className: 'plan-title', textContent: plan.name }),
-                isPlanActive ? el('span', { className: 'ping-dot' }) : null,
+              el('div', { style: 'min-width:0;flex:1' }, [
+                el('div', { className: 'day-meta' }, meta),
+                el('h3', { className: 'plan-title', style: 'margin:0.125rem 0 0', textContent: plan.name }),
+                el('p', { className: 'day-sub', style: 'margin:0.125rem 0 0', textContent: `${exCount} exercises${plan.tagline ? ` · ${plan.tagline}` : ''}` }),
               ]),
               el('div', { className: 'card-actions' }, [
                 el('button', {
                   type: 'button',
-                  className: `icon-btn-sq${isMenuOpen ? ' active' : ' neu-btn'}`,
+                  className: `icon-btn-sq${isMenuOpen ? ' active' : ' neu-inset'}`,
                   'aria-label': 'Plan options',
                   onClick: (e) => {
                     e.stopPropagation();
@@ -2205,11 +2366,19 @@
           main.appendChild(planList);
         } else if (state.mainTab === 'days') {
           const isMenuOpen = state.openMenuPlanId === activeRoutine.id;
-          const topBarChildren = [
-            el('button', { type: 'button', className: 'back-btn neu-btn', onClick: () => setMainTab('plans') }, [ICONS.chevLeft(), el('span', { textContent: 'Workouts' })]),
+          const totalExercises = activeDays.reduce((sum, d) => sum + (d.exercises?.length || 0), 0);
+
+          const heroTopChildren = [
             el('button', {
               type: 'button',
-              className: 'icon-btn-sq neu-btn',
+              className: 'icon-btn-sq neu-inset',
+              'aria-label': 'Back to Workouts',
+              title: 'Back to Workouts',
+              onClick: () => setMainTab('plans'),
+            }, [ICONS.chevLeft()]),
+            el('button', {
+              type: 'button',
+              className: `icon-btn-sq${isMenuOpen ? ' active' : ' neu-inset'}`,
               'aria-label': 'Plan options',
               onClick: () => { state.openMenuPlanId = isMenuOpen ? null : activeRoutine.id; render(); },
             }, [ICONS.moreVert()]),
@@ -2227,30 +2396,44 @@
               disabled: !!activeRoutine.isBuiltIn,
               onClick: () => { state.openMenuPlanId = null; state.planToDelete = activeRoutine; render(); },
             }, [ICONS.trash(), el('span', { textContent: 'Delete' })]));
-            topBarChildren.push(el('div', { className: 'menu-popover days-pos neu-card stack-xs' }, items));
+            heroTopChildren.push(el('div', { className: 'menu-popover days-pos neu-card stack-xs' }, items));
           }
-          main.appendChild(el('div', { className: 'top-bar-row', style: 'position:relative' }, topBarChildren));
-          main.appendChild(el('h2', { className: 'section-title', style: 'padding:0.75rem 0.25rem 0.25rem', textContent: activeRoutine.name }));
 
-          const daysStack = el('div', { className: 'stack-md' });
+          const heroMeta = [
+            el('span', { className: 'days-pill pink', textContent: `${activeDays.length} ${activeDays.length === 1 ? 'Day' : 'Days'}` }),
+            el('span', { className: 'days-pill', textContent: `${totalExercises} exercises` }),
+          ];
+          if (activeRoutine.tagline) {
+            heroMeta.push(el('span', { className: 'days-pill', textContent: activeRoutine.tagline }));
+          }
+
+          main.appendChild(el('div', { className: 'days-hero' }, [
+            el('div', { className: 'days-hero-top' }, heroTopChildren),
+            el('h2', { className: 'days-hero-title', textContent: activeRoutine.name }),
+          ]));
+
+          const daysStack = el('div', { className: 'stack-sm' });
           activeDays.forEach((day, idx) => {
             const isLive = state.activeWorkout?.dayId === day.id;
             const isDone = doneDayIdsThisWeek.has(day.id);
             const shortName = day.title.includes(':') ? day.title.split(':')[1].trim() : day.title;
 
-            const meta = [el('span', { className: 'day-kicker', textContent: `Day ${ROMAN[idx] || idx + 1}` })];
+            const meta = [el('span', { className: 'day-kicker', textContent: `Day ${idx + 1}` })];
             if (isLive) meta.push(el('span', { className: 'day-live' }, [el('span', { className: 'ping-dot' }), el('span', { textContent: 'Active' })]));
             else if (isDone) meta.push(el('span', { className: 'day-done', textContent: 'Done this week' }));
 
             daysStack.appendChild(el('button', {
               type: 'button',
-              className: `plan-card neu-card neu-btn day-card${isLive ? ' active-ring' : ''}`,
+              className: `day-card-styled neu-card neu-btn day-card${isLive ? ' active-ring is-live' : ''}${isDone ? ' is-done' : ''}`,
               onClick: () => { state.activeTab = day.id; setMainTab('workout'); },
             }, [
-              el('div', { style: 'min-width:0' }, [
-                el('div', { className: 'day-meta' }, meta),
-                el('h3', { className: 'plan-title', style: 'margin-top:0.125rem', textContent: shortName }),
-                el('p', { className: 'day-sub', textContent: `${day.exercises.length} exercises` }),
+              el('div', { className: 'day-card-left' }, [
+                el('div', { className: 'day-index-badge', textContent: isDone && !isLive ? '✓' : ROMAN[idx] || String(idx + 1) }),
+                el('div', { style: 'min-width:0' }, [
+                  el('div', { className: 'day-meta' }, meta),
+                  el('h3', { className: 'plan-title', style: 'margin:0.125rem 0 0', textContent: shortName }),
+                  el('p', { className: 'day-sub', style: 'margin:0.125rem 0 0', textContent: `${day.exercises.length} exercises` }),
+                ]),
               ]),
               el('div', { className: 'chevron-box neu-inset' }, [ICONS.chevRight()]),
             ]));
@@ -2532,9 +2715,11 @@
           cFg.setAttribute('stroke-dashoffset', String(ringOffset));
           ringSvg.append(defs, cBg, cFg);
 
-          main.appendChild(el('div', { className: 'section-head' }, [
-            el('h2', { className: 'section-title', textContent: 'Insights' }),
-            el('button', { type: 'button', className: 'back-btn neu-btn', onClick: () => setMainTab('calendar') }, [ICONS.calendar(), el('span', { textContent: 'History' })]),
+          main.appendChild(el('div', { className: 'plans-hero' }, [
+            el('div', { className: 'plans-hero-row' }, [
+              el('h2', { className: 'plans-hero-title', textContent: 'Insights' }),
+              el('button', { type: 'button', className: 'back-btn neu-inset', onClick: () => setMainTab('calendar') }, [ICONS.calendar(), el('span', { textContent: 'History' })]),
+            ]),
           ]));
 
           const goalNum = el('div', { className: 'goal-num tabular-nums' }, [String(workoutsThisWeek)]);
@@ -2632,15 +2817,17 @@
             }
           });
 
-          main.appendChild(el('div', { className: 'section-head' }, [
-            el('h2', { className: 'section-title', textContent: 'Calendar' }),
-            el('button', {
-              type: 'button',
-              className: 'back-btn neu-btn',
-              style: 'color:#ff2e93',
-              textContent: 'Today',
-              onClick: () => { state.calDate = new Date(); state.selectedCalDay = todayKey; render(); },
-            }),
+          main.appendChild(el('div', { className: 'plans-hero' }, [
+            el('div', { className: 'plans-hero-row' }, [
+              el('h2', { className: 'plans-hero-title', textContent: 'Calendar' }),
+              el('button', {
+                type: 'button',
+                className: 'back-btn neu-inset',
+                style: 'color:#ff2e93',
+                textContent: 'Today',
+                onClick: () => { state.calDate = new Date(); state.selectedCalDay = todayKey; render(); },
+              }),
+            ]),
           ]));
 
           main.appendChild(el('div', { className: 'neu-card insights-card stack-sm' }, [
@@ -2699,9 +2886,11 @@
             logList,
           ]));
         } else if (state.mainTab === 'ai') {
-          main.appendChild(el('div', { className: 'section-head' }, [
-            el('h2', { className: 'section-title', textContent: 'AI Coach' }),
-            el('span', { className: 'ai-badge neu-inset', textContent: 'Coming Soon' }),
+          main.appendChild(el('div', { className: 'plans-hero' }, [
+            el('div', { className: 'plans-hero-row' }, [
+              el('h2', { className: 'plans-hero-title', textContent: 'AI Coach' }),
+              el('span', { className: 'ai-badge neu-inset', textContent: 'Coming Soon' }),
+            ]),
           ]));
 
           main.appendChild(el('div', { className: 'neu-card ai-card' }, [
@@ -2975,7 +3164,7 @@
         // Rest Bar
         if (state.rest.active) {
           const pct = state.rest.total > 0 ? Math.min(100, (state.restSec / state.rest.total) * 100) : 0;
-          const fill = el('div', { className: `rest-progress-fill${state.rest.done ? ' done' : ''}` });
+          const fill = el('div', { id: 'rest-fill', className: `rest-progress-fill${state.rest.done ? ' done' : ''}` });
           fill.style.width = state.rest.done ? '100%' : `${pct}%`;
 
           rootEl.appendChild(el('div', { className: 'neu-card rest-bar' }, [
@@ -3055,6 +3244,13 @@
         const finishEl = document.getElementById('finish-timer-label');
         if (finishEl) finishEl.textContent = `Finish · ${formatDuration(state.activeWorkout.durationSec)}`;
       }, 1000);
+
+      document.addEventListener('click', (e) => {
+        if (!state.openMenuPlanId) return;
+        if (e.target.closest('.menu-popover') || e.target.closest('[aria-label="Plan options"]')) return;
+        state.openMenuPlanId = null;
+        render();
+      });
 
       window.addEventListener('online', () => { state.isOffline = false; render(); });
       window.addEventListener('offline', () => { state.isOffline = true; render(); });
