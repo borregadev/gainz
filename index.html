@@ -46,28 +46,20 @@
           const ctx = canvas.getContext('2d');
           if (!ctx) return '';
 
+          // Solid black background
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, size, size);
+
+          // Bold pink "G"
           const grad = ctx.createLinearGradient(0, 0, size, size);
           grad.addColorStop(0, '#ff66b2');
           grad.addColorStop(1, '#ff1493');
 
-          ctx.fillStyle = '#1b1e26';
-          ctx.fillRect(0, 0, size, size);
-
-          const pad = size * 0.1;
           ctx.fillStyle = grad;
-          ctx.beginPath();
-          if (typeof ctx.roundRect === 'function') {
-            ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, size * 0.22);
-          } else {
-            ctx.rect(pad, pad, size - pad * 2, size - pad * 2);
-          }
-          ctx.fill();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '900 ' + Math.round(size * 0.44) + 'px Inter, system-ui, sans-serif';
+          ctx.font = '900 ' + Math.round(size * 0.62) + 'px Inter, system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('G', size / 2, size / 2 + size * 0.03);
+          ctx.fillText('G', size / 2, size / 2 + size * 0.04);
           return canvas.toDataURL('image/png');
         } catch (err) {
           return '';
@@ -91,7 +83,7 @@
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#1b1e26',
+        background_color: '#000000',
         theme_color: '#1b1e26',
         icons: [
           ...(icon192 ? [{ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' }] : []),
