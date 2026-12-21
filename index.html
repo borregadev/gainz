@@ -8,19 +8,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.json" />
-  <link id="pwa-apple-touch-icon" rel="apple-touch-icon" href="icon-192.png" />
-  <link id="pwa-favicon" rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
   <title>Gainz</title>
 
-  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- React 18 & Babel Standalone for zero-build JSX execution -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
-  <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -43,13 +40,11 @@
   <script type="text/babel">
     const { useState, useEffect, useRef } = React;
 
-    // --- Flat Dark Style Tokens ---
     const NEU_CARD = 'bg-[#222631] border border-white/[0.06]';
     const NEU_INSET = 'bg-[#171920] border border-white/[0.05]';
     const NEU_BTN = 'bg-[#262b38] hover:bg-[#2c3242] active:bg-[#1f232e] border border-white/[0.06] transition-all duration-150';
     const NEU_BTN_PRESS = 'active:scale-[0.98] transition-all duration-150';
 
-    // --- Inline Icons ---
     const Icon = ({ d, size = 18, className = '', strokeWidth = 2.2, fill = 'none' }) => (
       <svg
         width={size}
@@ -119,22 +114,12 @@
         d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"
       />
     );
-    const ActivityIcon = () => (
-      <Icon size={20} className="text-rose-400" d="M13 10V3L4 14h7v7l9-11h-7z" />
-    );
+    const ActivityIcon = () => <Icon size={20} className="text-rose-400" d="M13 10V3L4 14h7v7l9-11h-7z" />;
     const TrophyIcon = () => (
-      <Icon
-        size={20}
-        className="text-amber-400"
-        d="M5 3v4a5 5 0 005 5h4a5 5 0 005-5V3M5 3h14M12 12v9m-4 0h8"
-      />
+      <Icon size={20} className="text-amber-400" d="M5 3v4a5 5 0 005 5h4a5 5 0 005-5V3M5 3h14M12 12v9m-4 0h8" />
     );
     const CheckCircleIcon = () => (
-      <Icon
-        size={20}
-        className="text-emerald-400"
-        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-      />
+      <Icon size={20} className="text-emerald-400" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
     );
     const ChevronLeftIcon = () => <Icon size={20} d="M15 19l-7-7 7-7" />;
     const ChevronRightIcon = () => <Icon size={20} d="M9 5l7 7-7 7" />;
@@ -181,7 +166,6 @@
       />
     );
 
-    // --- Default Workout Data ---
     const DEFAULT_DAYS = [
       {
         id: 'day1',
@@ -230,6 +214,17 @@
     const ACTIVE_KEY = 'gainz_tracker_active_workout';
     const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
+    const EMPTY_STORE = {
+      customRoutines: [],
+      setWeights: {},
+      setReps: {},
+      completedSets: {},
+      completedWorkoutLogs: {},
+      userNotes: {},
+      customExerciseTimers: {},
+      weeklyWorkoutGoal: null,
+    };
+
     const loadJson = (key, fallback) => {
       try {
         const raw = localStorage.getItem(key);
@@ -238,6 +233,9 @@
         return fallback;
       }
     };
+
+    const toDateKey = (date = new Date()) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
     const formatDuration = (sec) => {
       const m = Math.floor(sec / 60);
@@ -260,8 +258,7 @@
       return `${d}/${m}/${y}`;
     };
 
-    const getStartOfWeek = () => {
-      const now = new Date();
+    const getStartOfWeek = (now = new Date()) => {
       const monday = new Date(now);
       monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
       monday.setHours(0, 0, 0, 0);
@@ -286,14 +283,7 @@
 
     function App() {
       const [store, setStore] = useState(() => ({
-        customRoutines: [],
-        setWeights: {},
-        setReps: {},
-        completedSets: {},
-        completedWorkoutLogs: {},
-        userNotes: {},
-        customExerciseTimers: {},
-        weeklyWorkoutGoal: null,
+        ...EMPTY_STORE,
         ...loadJson(STORAGE_KEY, {}),
       }));
 
@@ -317,18 +307,15 @@
       const [currentExIdx, setCurrentExIdx] = useState(0);
       const swipeStartXRef = useRef(null);
 
-      // Modals
       const [showClearModal, setShowClearModal] = useState(false);
       const [showSettingsModal, setShowSettingsModal] = useState(false);
       const [pendingStartDayId, setPendingStartDayId] = useState(null);
       const [planToDelete, setPlanToDelete] = useState(null);
       const [builder, setBuilder] = useState(null);
 
-      // Calendar
       const [calDate, setCalDate] = useState(() => new Date());
       const [selectedCalDay, setSelectedCalDay] = useState(null);
 
-      // Rest Timer
       const [rest, setRest] = useState({
         active: false,
         name: '',
@@ -341,7 +328,6 @@
       const [restSec, setRestSec] = useState(0);
       const audioRef = useRef(null);
 
-      // PWA Offline status
       const [isOffline, setIsOffline] = useState(() =>
         typeof navigator !== 'undefined' ? !navigator.onLine : false
       );
@@ -361,6 +347,25 @@
           return next;
         });
       };
+
+      useEffect(() => {
+        try {
+          if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+          }
+        } catch {}
+
+        const onOnline = () => setIsOffline(false);
+        const onOffline = () => setIsOffline(true);
+
+        window.addEventListener('online', onOnline);
+        window.addEventListener('offline', onOffline);
+
+        return () => {
+          window.removeEventListener('online', onOnline);
+          window.removeEventListener('offline', onOffline);
+        };
+      }, []);
 
       useEffect(() => {
         if (mainTab === 'plans' || mainTab === 'days' || mainTab === 'workout') {
@@ -538,8 +543,7 @@
 
       const finishDay = (dayId) => {
         if (!activeWorkout || activeWorkout.dayId !== dayId) return;
-        const now = new Date();
-        const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const dateKey = toDateKey();
         const dayObj = activeDays.find((d) => d.id === dayId);
 
         let setsCompleted = 0;
@@ -574,13 +578,11 @@
           sessionMaxWeightExercise,
         };
 
-        const nextLogs = {
-          ...store.completedWorkoutLogs,
-          [dateKey]: [...(store.completedWorkoutLogs[dateKey] || []), logEntry],
-        };
-
         updateStore({
-          completedWorkoutLogs: nextLogs,
+          completedWorkoutLogs: {
+            ...store.completedWorkoutLogs,
+            [dateKey]: [...(store.completedWorkoutLogs[dateKey] || []), logEntry],
+          },
           completedSets: clearDayChecks(dayObj),
         });
         setSelectedCalDay(dateKey);
@@ -719,15 +721,15 @@
         updateStore({ customRoutines: [...store.customRoutines, copy] });
       };
 
-      // --- Insights Aggregation ---
       let totalVolumeKg = 0;
       let maxWeight = 0;
       let maxExercise = 'N/A';
       let totalWorkouts = 0;
       let workoutsThisWeek = 0;
       const doneDayIdsThisWeek = new Set();
-      const monday = getStartOfWeek();
       const now = new Date();
+      const monday = getStartOfWeek(now);
+      const todayKey = toDateKey(now);
 
       Object.entries(store.completedWorkoutLogs).forEach(([dateKey, logs]) => {
         const [y, m, d] = dateKey.split('-').map(Number);
@@ -751,35 +753,14 @@
       const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
       const firstWeekday = new Date(calYear, calMonth, 1).getDay();
       const restPct = rest.total > 0 ? Math.min(100, (restSec / rest.total) * 100) : 0;
-
-      // Register real service worker for full PWA installability (no Chrome badge)
-      useEffect(() => {
-        try {
-          if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-            navigator.serviceWorker.register('sw.js').catch(() => {});
-          }
-        } catch (err) {
-          console.warn('Service worker registration skipped:', err);
-        }
-
-        const onOnline = () => setIsOffline(false);
-        const onOffline = () => setIsOffline(true);
-
-        window.addEventListener('online', onOnline);
-        window.addEventListener('offline', onOffline);
-
-        return () => {
-          window.removeEventListener('online', onOnline);
-          window.removeEventListener('offline', onOffline);
-        };
-      }, []);
+      const defaultWeeklyGoal = Math.max(1, activeDays.length);
+      const weeklyGoal = store.weeklyWorkoutGoal || defaultWeeklyGoal;
 
       return (
         <div
           className="relative min-h-screen bg-[#1b1e26] text-gray-200 selection:bg-pink-500 selection:text-white overflow-x-hidden"
           style={{ paddingBottom: rest.active ? '11.5rem' : '6.5rem' }}
         >
-          {/* Top Bar */}
           <header className="sticky top-0 z-30 bg-[#1b1e26]/95 backdrop-blur-md px-4 py-3 border-b border-white/[0.03]">
             <div className="max-w-lg mx-auto grid grid-cols-3 items-center gap-2">
               <div className="flex items-center justify-start gap-2">
@@ -829,22 +810,18 @@
           </header>
 
           <main className="relative z-10 max-w-lg mx-auto px-4 pt-5 space-y-5">
-            {/* === WORKOUTS (PLANS) TAB === */}
             {mainTab === 'plans' && (() => {
               const weekLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-              const todayNow = new Date();
-              const todayStr = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
               const weekDays = Array.from({ length: 7 }, (_, i) => {
                 const d = new Date(monday);
                 d.setDate(monday.getDate() + i);
-                const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                const isCompleted = (store.completedWorkoutLogs[dateKey] || []).length > 0;
+                const dateKey = toDateKey(d);
                 return {
                   label: weekLabels[i],
                   dayNum: d.getDate(),
                   dateKey,
-                  isToday: dateKey === todayStr,
-                  isCompleted,
+                  isToday: dateKey === todayKey,
+                  isCompleted: (store.completedWorkoutLogs[dateKey] || []).length > 0,
                 };
               });
 
@@ -1001,7 +978,6 @@
               );
             })()}
 
-            {/* === DAYS PAGE === */}
             {mainTab === 'days' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -1120,7 +1096,6 @@
               </div>
             )}
 
-            {/* === WORKOUT TAB === */}
             {mainTab === 'workout' && (
               <div className="space-y-4">
                 {!isSessionActive ? (
@@ -1320,15 +1295,13 @@
                             return (
                               <div
                                 key={i}
-                                className={`rounded-2xl p-3.5 space-y-3 transition-all ${
+                                className={`rounded-2xl p-3.5 space-y-3 ${
                                   done ? `${NEU_INSET} ring-1 ring-[#ff1493]/50` : NEU_INSET
                                 }`}
                               >
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                                    Set {i + 1}
-                                  </span>
-                                </div>
+                                <span className="block text-xs font-semibold uppercase tracking-wider text-gray-400">
+                                  Set {i + 1}
+                                </span>
 
                                 <div className="grid grid-cols-2 gap-3">
                                   <div className="space-y-1.5">
@@ -1422,7 +1395,6 @@
               </div>
             )}
 
-            {/* === INSIGHTS TAB === */}
             {mainTab === 'insights' && (() => {
               const allLogs = Object.entries(store.completedWorkoutLogs)
                 .flatMap(([dateKey, logs]) => logs.map((l) => ({ ...l, dateKey })))
@@ -1431,16 +1403,17 @@
               const totalDurationSec = allLogs.reduce((sum, l) => sum + (l.durationSec || 0), 0);
               const avgDurationMin = totalWorkouts > 0 ? Math.round(totalDurationSec / totalWorkouts / 60) : 0;
               const totalSetsAllTime = allLogs.reduce((sum, l) => sum + (l.setsCompleted || 0), 0);
-              const weeklyGoal = store.weeklyWorkoutGoal || Math.max(1, activeDays.length);
               const weeklyPct = Math.min(100, Math.round((workoutsThisWeek / weeklyGoal) * 100));
 
               const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-              const dailyVolume = dayLabels.map((_, idx) => {
+              const dailyVolume = dayLabels.map((label, idx) => {
                 const d = new Date(monday);
                 d.setDate(monday.getDate() + idx);
-                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                const vol = (store.completedWorkoutLogs[key] || []).reduce((s, l) => s + (l.sessionVolumeKg || 0), 0);
-                return { label: dayLabels[idx], vol };
+                const vol = (store.completedWorkoutLogs[toDateKey(d)] || []).reduce(
+                  (s, l) => s + (l.sessionVolumeKg || 0),
+                  0
+                );
+                return { label, vol };
               });
               const maxDailyVol = Math.max(100, ...dailyVolume.map((d) => d.vol));
 
@@ -1545,9 +1518,7 @@
                               <div className={`w-full flex-1 flex items-end rounded-xl overflow-hidden ${NEU_INSET} p-0.5`}>
                                 <div
                                   className={`w-full rounded-lg transition-all duration-500 ${
-                                    d.vol > 0
-                                      ? 'bg-gradient-to-t from-[#ff1493] to-[#ff66b2]'
-                                      : 'bg-transparent'
+                                    d.vol > 0 ? 'bg-gradient-to-t from-[#ff1493] to-[#ff66b2]' : 'bg-transparent'
                                   }`}
                                   style={{ height: `${barPct}%` }}
                                 />
@@ -1604,11 +1575,8 @@
               );
             })()}
 
-            {/* === CALENDAR TAB === */}
             {mainTab === 'calendar' && (() => {
               const monthLabel = calDate.toLocaleString('default', { month: 'long' });
-              const todayNow = new Date();
-              const todayKey = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
               const activeDateKey = selectedCalDay || todayKey;
               const activeDayLogs = store.completedWorkoutLogs[activeDateKey] || [];
 
@@ -1732,9 +1700,7 @@
                   <div className={`${NEU_CARD} rounded-3xl p-4 space-y-3`}>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-black text-[#ff2e93]">{formatUkDate(activeDateKey)}</span>
-                      <span className="text-xs font-bold text-gray-500">
-                        {activeDayLogs.length} logged
-                      </span>
+                      <span className="text-xs font-bold text-gray-500">{activeDayLogs.length} logged</span>
                     </div>
                     {activeDayLogs.length > 0 ? (
                       <div className="space-y-2.5">
@@ -1760,7 +1726,6 @@
               );
             })()}
 
-            {/* === AI TAB === */}
             {mainTab === 'ai' && (
               <div className="min-h-[calc(100vh-11rem)] flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-3 pt-3 pb-1 px-1">
@@ -1823,7 +1788,6 @@
             )}
           </main>
 
-          {/* --- Plan Builder Modal --- */}
           {builder && (
             <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex flex-col justify-end sm:justify-center p-0 sm:p-4">
               <div className="bg-[#1b1e26] border border-white/[0.08] rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col mx-auto overflow-hidden">
@@ -1960,9 +1924,7 @@
 
                           <div className="grid grid-cols-3 gap-2">
                             <div className="space-y-1">
-                              <label className="block text-[11px] font-medium text-gray-400 text-center">
-                                Sets
-                              </label>
+                              <label className="block text-[11px] font-medium text-gray-400 text-center">Sets</label>
                               <input
                                 type="number"
                                 inputMode="numeric"
@@ -1984,14 +1946,11 @@
                                     ),
                                   }))
                                 }
-                                placeholder="Sets"
                                 className="w-full bg-[#222631] border border-white/[0.06] rounded-lg px-2 py-2 text-xs font-bold text-white text-center focus:outline-none"
                               />
                             </div>
                             <div className="space-y-1">
-                              <label className="block text-[11px] font-medium text-gray-400 text-center">
-                                Reps
-                              </label>
+                              <label className="block text-[11px] font-medium text-gray-400 text-center">Reps</label>
                               <input
                                 type="text"
                                 value={ex.reps}
@@ -2010,14 +1969,11 @@
                                     ),
                                   }))
                                 }
-                                placeholder="Reps"
                                 className="w-full bg-[#222631] border border-white/[0.06] rounded-lg px-2 py-2 text-xs font-bold text-white text-center focus:outline-none"
                               />
                             </div>
                             <div className="space-y-1">
-                              <label className="block text-[11px] font-medium text-indigo-300/80 text-center">
-                                Rest (m:s)
-                              </label>
+                              <label className="block text-[11px] font-medium text-indigo-300/80 text-center">Rest (m:s)</label>
                               <div className="flex items-center justify-center gap-1 bg-[#222631] border border-white/[0.06] rounded-lg px-1.5 py-2">
                                 <input
                                   type="number"
@@ -2117,7 +2073,6 @@
             </div>
           )}
 
-          {/* --- Settings Modal --- */}
           {showSettingsModal && (
             <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
               <div className={`${NEU_CARD} rounded-3xl max-w-sm w-full p-6 space-y-5`}>
@@ -2136,39 +2091,32 @@
                 <div className="space-y-3">
                   <div>
                     <div className="text-sm font-extrabold text-white">Weekly Workout Goal</div>
-                    <p className="text-xs text-gray-400 mt-0.5">
-                      How many days per week do you want to train?
-                    </p>
+                    <p className="text-xs text-gray-400 mt-0.5">How many days per week do you want to train?</p>
                   </div>
 
                   <div className="grid grid-cols-7 gap-2">
-                    {[1, 2, 3, 4, 5, 6, 7].map((days) => {
-                      const currentGoal = store.weeklyWorkoutGoal || Math.max(1, activeDays.length);
-                      const isActive = currentGoal === days;
-                      return (
-                        <button
-                          key={days}
-                          type="button"
-                          onClick={() => updateStore({ weeklyWorkoutGoal: days })}
-                          className={`h-11 rounded-xl text-sm font-black cursor-pointer ${
-                            isActive
-                              ? 'bg-gradient-to-r from-[#ff2e93] to-[#ff1493] text-white'
-                              : `${NEU_BTN} text-gray-400 hover:text-white`
-                          }`}
-                        >
-                          {days}
-                        </button>
-                      );
-                    })}
+                    {[1, 2, 3, 4, 5, 6, 7].map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        onClick={() => updateStore({ weeklyWorkoutGoal: days })}
+                        className={`h-11 rounded-xl text-sm font-black cursor-pointer ${
+                          weeklyGoal === days
+                            ? 'bg-gradient-to-r from-[#ff2e93] to-[#ff1493] text-white'
+                            : `${NEU_BTN} text-gray-400 hover:text-white`
+                        }`}
+                      >
+                        {days}
+                      </button>
+                    ))}
                   </div>
 
                   <div className="text-center text-xs font-bold text-[#ff2e93]">
-                    {store.weeklyWorkoutGoal || Math.max(1, activeDays.length)}{' '}
-                    {(store.weeklyWorkoutGoal || Math.max(1, activeDays.length)) === 1 ? 'day' : 'days'} / week
+                    {weeklyGoal} {weeklyGoal === 1 ? 'day' : 'days'} / week
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-white/[0.06] space-y-2.5">
+                <div className="pt-2 border-t border-white/[0.06]">
                   <button
                     type="button"
                     onClick={() => {
@@ -2193,7 +2141,6 @@
             </div>
           )}
 
-          {/* --- Confirm Modals --- */}
           {planToDelete && (
             <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
               <div className={`${NEU_CARD} rounded-3xl max-w-sm w-full p-6 space-y-4`}>
@@ -2233,9 +2180,7 @@
             <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
               <div className={`${NEU_CARD} rounded-3xl max-w-sm w-full p-6 space-y-4`}>
                 <h3 className="text-lg font-black text-white">Switch Workout?</h3>
-                <p className="text-sm text-gray-400">
-                  Starting a new day discards your current active timer.
-                </p>
+                <p className="text-sm text-gray-400">Starting a new day discards your current active timer.</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
@@ -2260,9 +2205,7 @@
             <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
               <div className={`${NEU_CARD} rounded-3xl max-w-sm w-full p-6 space-y-4`}>
                 <h3 className="text-lg font-black text-white">Reset All Data?</h3>
-                <p className="text-sm text-gray-400">
-                  This clears all logged workouts, weights, reps, and custom plans.
-                </p>
+                <p className="text-sm text-gray-400">This clears all logged workouts, weights, reps, and custom plans.</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
@@ -2278,16 +2221,7 @@
                         localStorage.removeItem(STORAGE_KEY);
                         localStorage.removeItem(ACTIVE_KEY);
                       } catch {}
-                      setStore({
-                        customRoutines: [],
-                        setWeights: {},
-                        setReps: {},
-                        completedSets: {},
-                        completedWorkoutLogs: {},
-                        userNotes: {},
-                        customExerciseTimers: {},
-                        weeklyWorkoutGoal: null,
-                      });
+                      setStore({ ...EMPTY_STORE });
                       setActiveWorkout(null);
                       setSelectedRoutineId(BUILT_IN_PLAN.id);
                       setActiveTab('day1');
@@ -2304,7 +2238,6 @@
             </div>
           )}
 
-          {/* Floating Flat Rest Timer */}
           {rest.active && (
             <div
               className={`fixed left-1/2 -translate-x-1/2 w-[94%] max-w-lg ${NEU_CARD} rounded-3xl overflow-hidden z-40`}
@@ -2379,7 +2312,6 @@
             </div>
           )}
 
-          {/* Flat Bottom Navigation */}
           <nav className="fixed bottom-0 inset-x-0 z-40 bg-[#1b1e26] border-t border-white/[0.05] px-3 py-2.5">
             <div className="max-w-lg mx-auto grid grid-cols-4 gap-3">
               {[
@@ -2416,8 +2348,7 @@
       );
     }
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<App />);
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
   </script>
 </body>
 </html>
