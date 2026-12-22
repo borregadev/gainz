@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structure:
+    //
+    // Path: /users/{userId}/data/store
+    // Document ID: strictly 'store'
+    // Access: Owner-only (authenticated user where request.auth.uid == userId)
+    // Note: Parent /users/{userId} document is not required or accessible.
+    //       Secrets such as `aiConfig` and API keys are strictly forbidden.
+    //
+    // Fields (all optional; NO extra/unexpected fields allowed):
+    //   - customRoutines: list (optional, max 100 items) - user's custom workout plans
+    //   - setWeights: map (optional, max 5000 entries) - exercise set weight values keyed by set ID
+    //   - setReps: map (optional, max 5000 entries) - exercise set rep values keyed by set ID
+    //   - completedSets: map (optional, max 5000 entries) - set completion booleans keyed by set ID
+    //   - completedWorkoutLogs: map (optional, max 4000 entries) - workout log arrays keyed by YYYY-MM-DD
+    //   - userNotes: map (optional, max 2000 entries) - exercise notes keyed by exercise ID
+    //   - customExerciseTimers: map (optional, max 2000 entries) - custom rest timer seconds keyed by exercise ID
+    //   - weeklyWorkoutGoal: null or int (optional, 1..7) - target workouts per week
+    //   - updatedAt: number (optional, > 0 and <= 9999999999999) - positive epoch ms timestamp
+    //
+    // All other collections, subcollections, and document IDs are denied.
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path scoped by userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify uid field hasn't been spoofed on create (kept for standard hygiene)
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update (kept for standard hygiene)
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Enforce strict document field allowlist (prevents schema pollution & aiConfig storage)
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate list type and upper bound
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate map type and upper bound on key count
+    function isValidSizedMap(mapVal, maxSize) {
+      return mapVal is map && mapVal.size() <= maxSize;
+    }
+
+    // Validate optional list field
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data) || isValidList(data[field], maxSize);
+    }
+
+    // Validate optional map field
+    function isOptionalMap(data, field, maxSize) {
+      return !(field in data) || isValidSizedMap(data[field], maxSize);
+    }
+
+    // Validate optional weeklyWorkoutGoal (null or int between 1 and 7)
+    function isOptionalWeeklyGoal(data) {
+      return !('weeklyWorkoutGoal' in data) ||
+        data.weeklyWorkoutGoal == null ||
+        (data.weeklyWorkoutGoal is int &&
+         data.weeklyWorkoutGoal >= 1 &&
+         data.weeklyWorkoutGoal <= 7);
+    }
+
+    // Validate optional positive epoch ms timestamp (blocks <= 0, NaN, Infinity, non-numbers)
+    function isOptionalPositiveEpochMs(data, field) {
+      return !(field in data) ||
+        (data[field] is number &&
+         data[field] > 0 &&
+         data[field] <= 9999999999999);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Validate /users/{userId}/data/store on BOTH create and update
+    function isValidStore(data) {
+      let allowedFields = [
+        'customRoutines',
+        'setWeights',
+        'setReps',
+        'completedSets',
+        'completedWorkoutLogs',
+        'userNotes',
+        'customExerciseTimers',
+        'weeklyWorkoutGoal',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+        isOptionalList(data, 'customRoutines', 100) &&
+        isOptionalMap(data, 'setWeights', 5000) &&
+        isOptionalMap(data, 'setReps', 5000) &&
+        isOptionalMap(data, 'completedSets', 5000) &&
+        isOptionalMap(data, 'completedWorkoutLogs', 4000) &&
+        isOptionalMap(data, 'userNotes', 2000) &&
+        isOptionalMap(data, 'customExerciseTimers', 2000) &&
+        isOptionalWeeklyGoal(data) &&
+        isOptionalPositiveEpochMs(data, 'updatedAt');
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Single-document per-user workout store
+    match /users/{userId}/data/store {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidStore(request.resource.data) && uidUnchanged();
+      allow update: if isOwner(userId) && isValidStore(request.resource.data) && uidNotModified();
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

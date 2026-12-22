@@ -1,7 +1,25 @@
 // Network first, cache as fallback: updates show up when online, the app still opens offline.
-const CACHE = 'gainz-v2';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
-  'icon-maskable-512.png', 'apple-touch-icon.png'];
+const CACHE = 'gainz-v6';
+const SHELL = [
+  './',
+  'index.html',
+  'styles.css',
+  'manifest.webmanifest',
+  'js/app.js',
+  'js/data.js',
+  'js/utils.js',
+  'js/state.js',
+  'js/firebase.js',
+  'js/timer.js',
+  'js/workout.js',
+  'js/ai.js',
+  'js/views.js',
+  'js/modals.js',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png',
+  'apple-touch-icon.png',
+];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (event) => {
