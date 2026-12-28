@@ -135,6 +135,8 @@
     copy: () => svgIcon([{ tag: 'rect', x: 9, y: 9, width: 13, height: 13, rx: 2 }, { d: 'M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1' }], { size: 16 }),
     eye: () => svgIcon([{ d: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z' }, { tag: 'circle', cx: 12, cy: 12, r: 3 }], { size: 16 }),
     eyeOff: () => svgIcon([{ d: 'M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24M1 1l22 22' }], { size: 16 }),
+    mic: () => svgIcon([{ tag: 'rect', x: 9, y: 3, width: 6, height: 11, rx: 3 }, { d: 'M5 10v1a7 7 0 0014 0v-1M12 18v3M8 21h8' }], { size: 20 }),
+    stop: () => svgIcon([{ tag: 'rect', x: 6, y: 6, width: 12, height: 12, rx: 2 }], { size: 18, fill: 'currentColor', strokeWidth: 0 }),
   };
 
   function estimate1RM(weight, reps) {

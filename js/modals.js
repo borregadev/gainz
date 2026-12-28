@@ -239,18 +239,17 @@
         ])
       );
     
-      const aiCfg = state.store.aiConfig || { provider: 'gemini', apiKey: '' };
-      const aiProvider = aiCfg.provider === 'openai' ? 'openai' : 'gemini';
+      const aiCfg = state.store.aiConfig || { apiKey: '' };
       const keyInput = el('input', {
         type: state.showAiKey ? 'text' : 'password',
         className: 'field-input neu-inset',
         style: 'flex:1;padding:0.625rem 0.875rem;font-size:0.8125rem',
         autocomplete: 'off',
-        placeholder: aiProvider === 'openai' ? 'sk-...' : 'AIza...',
+        placeholder: 'AIza...',
         onInput: (e) => {
           state.store = {
             ...state.store,
-            aiConfig: { ...aiCfg, provider: aiProvider, apiKey: e.target.value },
+            aiConfig: { apiKey: e.target.value },
           };
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.store)); } catch {}
         },
@@ -259,24 +258,8 @@
     
       const aiSectionChildren = [
         el('div', {}, [
-          el('div', { style: 'font-size:0.875rem;font-weight:800;color:#fff', textContent: 'AI Coach API Key' }),
-          el('p', { className: 'ex-reps', style: 'font-size:0.75rem', textContent: 'Optional. Stored only on this device. Leave blank to use the Smart Offline Generator.' }),
-        ]),
-        el('div', { className: 'ai-seg neu-inset' }, [
-          el('button', {
-            type: 'button',
-            className: `ai-seg-btn${aiProvider === 'gemini' ? ' active' : ''}`,
-            style: 'min-height:2.25rem;font-size:0.75rem',
-            textContent: 'Gemini',
-            onClick: () => updateStore({ aiConfig: { ...aiCfg, provider: 'gemini' } }),
-          }),
-          el('button', {
-            type: 'button',
-            className: `ai-seg-btn${aiProvider === 'openai' ? ' active' : ''}`,
-            style: 'min-height:2.25rem;font-size:0.75rem',
-            textContent: 'OpenAI',
-            onClick: () => updateStore({ aiConfig: { ...aiCfg, provider: 'openai' } }),
-          }),
+          el('div', { style: 'font-size:0.875rem;font-weight:800;color:#fff', textContent: 'Gemini API Key' }),
+          el('p', { className: 'ex-reps', style: 'font-size:0.75rem', textContent: 'Stored only on this device. Powers the AI Coach with gemini-3.5-flash-lite.' }),
         ]),
         el('div', { className: 'key-row' }, [
           keyInput,
@@ -295,7 +278,7 @@
           className: 'ai-link-btn',
           style: 'align-self:flex-start;color:#f87171',
           textContent: 'Clear saved key',
-          onClick: () => updateStore({ aiConfig: { ...aiCfg, apiKey: '' } }),
+          onClick: () => updateStore({ aiConfig: { apiKey: '' } }),
         }));
       }
       modalChildren.push(el('div', { className: 'settings-divider stack-xs' }, aiSectionChildren));

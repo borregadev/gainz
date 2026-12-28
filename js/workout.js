@@ -217,7 +217,6 @@
     state.mainTab = 'plans';
     state.lastWorkoutView = 'plans';
     state.aiError = '';
-    state.aiCanFallback = false;
     state.builder = {
       editingId: null,
       fromAI: true,

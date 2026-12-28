@@ -1,7 +1,7 @@
 // Tab views and shared navigation chrome.
 
 (function (Gainz) {
-  const { SVG_NS, ROMAN, STORAGE_KEY, AI_EXAMPLE_PROMPTS, AI_COPY_PROMPT, el, ICONS, toDateKey, formatDuration, formatShortTimer, formatUkDate, parseTopRepTarget, getLastExerciseRecord, getExercisePRs, getWeightUnit, getWeeklyMuscleSets, getWeeklyStreak, state, getSelectedDay, persistStore, setActiveWorkout, setMainTab, showToast, render, clearDayChecks, initiateStart, finishDay, fillSetsFromLast, toggleWarmupSet, addSessionSet, removeSessionSet, swapSessionExercise, getTimerSec, setField, adjustField, toggleSet, openBuilder, duplicatePlan, handleAiGenerate, handleAiImport } = Gainz;
+  const { SVG_NS, ROMAN, STORAGE_KEY, el, ICONS, toDateKey, formatDuration, formatShortTimer, formatUkDate, parseTopRepTarget, getLastExerciseRecord, getExercisePRs, getWeightUnit, getWeeklyMuscleSets, getWeeklyStreak, state, getSelectedDay, persistStore, setActiveWorkout, setMainTab, showToast, render, clearDayChecks, initiateStart, finishDay, fillSetsFromLast, toggleWarmupSet, addSessionSet, removeSessionSet, swapSessionExercise, getTimerSec, setField, adjustField, toggleSet, openBuilder, duplicatePlan, toggleVoiceInput, handleAiGenerate } = Gainz;
 
   let swipeStartX = null;
 
@@ -900,206 +900,99 @@
   }
 
   function renderAiView(main) {
-    const cfg = state.store.aiConfig || {};
-    const hasKey = !!(cfg.apiKey || '').trim();
+    const hasKey = !!(state.store.aiConfig?.apiKey || '').trim();
     const isLive = hasKey && !state.isOffline;
-    const providerLabel = cfg.provider === 'openai' ? 'OpenAI' : 'Gemini';
-    
+
     main.appendChild(el('div', { className: 'plans-hero' }, [
       el('div', { className: 'plans-hero-row' }, [
         el('h2', { className: 'plans-hero-title', textContent: 'AI Coach' }),
         el('span', {
-          className: `ai-badge neu-inset${isLive ? ' live' : ''}`,
-          textContent: isLive ? `Live · ${providerLabel}` : 'Smart Offline',
+          className: `ai-badge neu-inset${state.aiListening ? ' listening' : isLive ? ' live' : ''}`,
+          textContent: state.aiListening ? 'Listening…' : isLive ? 'Gemini' : hasKey ? 'Offline' : 'Setup Needed',
         }),
       ]),
     ]));
-    
-    const seg = el('div', { className: 'ai-seg neu-inset' }, [
-      el('button', {
-        type: 'button',
-        className: `ai-seg-btn${state.aiMode === 'generate' ? ' active' : ''}`,
-        textContent: 'Describe',
-        onClick: () => { state.aiMode = 'generate'; state.aiError = ''; state.aiCanFallback = false; render(); },
-      }),
-      el('button', {
-        type: 'button',
-        className: `ai-seg-btn${state.aiMode === 'import' ? ' active' : ''}`,
-        textContent: 'Paste Routine',
-        onClick: () => { state.aiMode = 'import'; state.aiError = ''; state.aiCanFallback = false; render(); },
-      }),
-    ]);
-    
-    const cardTop = [seg];
-    
-    if (state.aiMode === 'generate') {
-      cardTop.push(el('div', { className: 'ai-head-row' }, [
+
+    const cardTop = [
+      el('div', { className: 'ai-head-row' }, [
         el('div', { className: 'ai-icon-box neu-inset' }, [ICONS.sparkles()]),
         el('div', { style: 'min-width:0' }, [
-          el('h3', { style: 'margin:0;font-size:1.125rem;font-weight:900;color:#fff', textContent: 'Build a Workout Plan' }),
-          el('p', { style: 'margin:0.125rem 0 0;font-size:0.8125rem;color:#9ca3af;line-height:1.4', textContent: 'Describe your goal, days, and equipment to draft a plan you can review and add to Workouts.' }),
+          el('h3', { style: 'margin:0;font-size:1.125rem;font-weight:900;color:#fff', textContent: 'Gemini Workout Coach' }),
+          el('p', { style: 'margin:0.125rem 0 0;font-size:0.8125rem;color:#9ca3af;line-height:1.4', textContent: 'Speak or type your goals and Gemini will build a plan for your Workouts tab.' }),
         ]),
-      ]));
-    
-      const promptTa = el('textarea', {
-        rows: '3',
-        className: 'ai-textarea neu-inset',
-        placeholder: 'e.g. 4-day Upper / Lower hypertrophy split for gym, 45 min sessions...',
-        disabled: state.aiGenerating,
-        onInput: (e) => { state.aiPrompt = e.target.value; if (state.aiError) state.aiError = ''; },
-      });
-      promptTa.value = state.aiPrompt;
-    
-      const exampleButtons = AI_EXAMPLE_PROMPTS.map((p) => el('button', {
-        type: 'button',
-        className: 'ai-prompt neu-inset neu-btn',
-        textContent: `“${p}”`,
-        onClick: () => {
-          state.aiPrompt = p;
-          state.aiError = '';
-          state.aiCanFallback = false;
-          render();
-        },
-      }));
-    
-      const quickChips = ['Gym', 'Dumbbells', 'Bodyweight', 'Strength', 'Hypertrophy', '45 min'].map((chip) => el('button', {
-        type: 'button',
-        className: 'ai-chip neu-inset neu-btn',
-        textContent: `+ ${chip}`,
-        onClick: () => {
-          const cur = state.aiPrompt.trim();
-          state.aiPrompt = cur ? `${cur}, ${chip.toLowerCase()}` : chip;
-          state.aiError = '';
-          render();
-        },
-      }));
-    
-      cardTop.push(el('div', { className: 'stack-xs' }, [
-        promptTa,
-        el('div', { className: 'ai-chip-row' }, quickChips),
-      ]));
-    
-      cardTop.push(el('div', { className: 'stack-xs' }, [
-        el('div', { style: 'font-size:0.6875rem;font-weight:900;text-transform:uppercase;letter-spacing:0.05em;color:#9ca3af', textContent: 'Example Prompts' }),
-        ...exampleButtons,
-      ]));
-    
-      const bottomChildren = [];
-      if (state.aiError) {
-        const errBox = el('div', { className: 'ai-error neu-inset stack-xs' }, [
-          el('div', { textContent: state.aiError }),
-        ]);
-        if (state.aiCanFallback) {
-          errBox.appendChild(el('button', {
+      ]),
+    ];
+
+    const promptTa = el('textarea', {
+      rows: '5',
+      className: 'ai-textarea neu-inset',
+      placeholder: 'Tap the mic and talk, or type e.g. “Build a 4-day Upper / Lower hypertrophy split for the gym”',
+      disabled: state.aiGenerating,
+      onInput: (e) => { state.aiPrompt = e.target.value; if (state.aiError) state.aiError = ''; },
+    });
+    promptTa.value = state.aiListening && state.aiInterim
+      ? [state.aiPrompt, state.aiInterim].filter(Boolean).join(' ')
+      : state.aiPrompt;
+
+    const micBtn = el('button', {
+      type: 'button',
+      className: `mic-btn neu-btn${state.aiListening ? ' listening' : ''}`,
+      'aria-label': state.aiListening ? 'Stop voice input' : 'Talk to AI with microphone',
+      title: state.aiListening ? 'Stop listening' : 'Talk with microphone',
+      disabled: state.aiGenerating,
+      onClick: () => toggleVoiceInput(),
+    }, [state.aiListening ? ICONS.stop() : ICONS.mic(), el('span', { textContent: state.aiListening ? 'Stop Listening' : 'Talk with Mic' })]);
+
+    const voiceActions = el('div', { className: 'ai-voice-row' }, [
+      micBtn,
+      (state.aiPrompt || '').trim() && !state.aiListening && !state.aiGenerating
+        ? el('button', {
             type: 'button',
-            className: 'ai-link-btn',
-            textContent: 'Use Smart Offline Generator instead →',
-            onClick: () => handleAiGenerate(true),
-          }));
-        }
-        bottomChildren.push(errBox);
-      }
-    
+            className: 'ai-clear-btn neu-inset neu-btn',
+            textContent: 'Clear',
+            onClick: () => { state.aiPrompt = ''; state.aiError = ''; render(); },
+          })
+        : null,
+    ]);
+
+    cardTop.push(el('div', { className: 'stack-sm' }, [promptTa, voiceActions]));
+
+    const bottomChildren = [];
+    if (state.aiError) {
+      bottomChildren.push(el('div', { className: 'ai-error neu-inset', textContent: state.aiError }));
+    }
+
+    if (!hasKey) {
+      bottomChildren.push(el('button', {
+        type: 'button',
+        className: 'ai-submit pink-grad',
+        onClick: () => { state.showSettingsModal = true; render(); },
+      }, [ICONS.settings(), el('span', { textContent: 'Add Gemini API Key' })]));
+    } else {
+      bottomChildren.push(el('button', {
+        type: 'button',
+        disabled: state.aiGenerating || state.isOffline,
+        className: 'ai-submit pink-grad',
+        onClick: () => handleAiGenerate(),
+      }, state.aiGenerating
+        ? [el('span', { className: 'spinner' }), el('span', { textContent: 'Generating with Gemini…' })]
+        : [ICONS.sparkles(), el('span', { textContent: 'Generate with Gemini' })]));
+
       bottomChildren.push(el('div', { className: 'ai-hint-row' }, [
-        el('span', {
-          textContent: isLive
-            ? `Using your ${providerLabel} API key on this device.`
-            : state.isOffline && hasKey
-              ? 'Offline — using Smart Offline Generator.'
-              : 'Works offline. Add a Gemini or OpenAI key for live AI.',
-        }),
+        el('span', { textContent: state.isOffline ? 'Offline — reconnect to use Gemini.' : 'Powered by gemini-3.5-flash-lite' }),
         el('button', {
           type: 'button',
           className: 'ai-link-btn',
-          textContent: hasKey ? 'AI Settings' : 'Add Key',
+          textContent: 'Key Settings',
           onClick: () => { state.showSettingsModal = true; render(); },
         }),
       ]));
-    
-      const btnContent = state.aiGenerating
-        ? [el('span', { className: 'spinner' }), el('span', { textContent: `Generating with ${providerLabel}...` })]
-        : [ICONS.sparkles(), el('span', { textContent: isLive ? 'Generate with AI' : 'Generate Workout Plan' })];
-    
-      bottomChildren.push(el('button', {
-        type: 'button',
-        disabled: state.aiGenerating,
-        className: 'ai-submit pink-grad',
-        onClick: () => handleAiGenerate(false),
-      }, btnContent));
-    
-      main.appendChild(el('div', { className: 'neu-card ai-card' }, [
-        el('div', { className: 'stack-md' }, cardTop),
-        el('div', { className: 'stack-sm' }, bottomChildren),
-      ]));
-    } else {
-      cardTop.push(el('div', { className: 'ai-head-row' }, [
-        el('div', { className: 'ai-icon-box neu-inset' }, [ICONS.duplicate()]),
-        el('div', { style: 'min-width:0' }, [
-          el('h3', { style: 'margin:0;font-size:1.125rem;font-weight:900;color:#fff', textContent: 'Import from Any AI' }),
-          el('p', { style: 'margin:0.125rem 0 0;font-size:0.8125rem;color:#9ca3af;line-height:1.4', textContent: 'Paste a workout from ChatGPT, Claude, Gemini, or your notes (plain text or JSON).' }),
-        ]),
-      ]));
-    
-      const copyBtn = el('button', {
-        type: 'button',
-        className: `ai-copy-btn neu-inset neu-btn${state.aiCopied ? ' copied' : ''}`,
-        onClick: async () => {
-          let ok = false;
-          try {
-            if (navigator.clipboard?.writeText) {
-              await navigator.clipboard.writeText(AI_COPY_PROMPT);
-              ok = true;
-            }
-          } catch {}
-          if (!ok) {
-            try {
-              const tmp = document.createElement('textarea');
-              tmp.value = AI_COPY_PROMPT;
-              tmp.style.position = 'fixed';
-              tmp.style.opacity = '0';
-              document.body.appendChild(tmp);
-              tmp.select();
-              ok = document.execCommand('copy');
-              document.body.removeChild(tmp);
-            } catch {}
-          }
-          if (ok) {
-            state.aiCopied = true;
-            showToast('Prompt copied — paste into ChatGPT or Claude');
-            setTimeout(() => { state.aiCopied = false; render(); }, 2200);
-          } else {
-            state.aiError = 'Could not access clipboard on this device.';
-            render();
-          }
-        },
-      }, [state.aiCopied ? ICONS.check() : ICONS.copy(), el('span', { textContent: state.aiCopied ? 'Prompt Copied!' : 'Copy Format Prompt for ChatGPT / Claude' })]);
-    
-      const importTa = el('textarea', {
-        rows: '7',
-        className: 'ai-textarea mono neu-inset',
-        placeholder: 'Day 1: Push\n- Bench Press 4x6-8 (rest 2m30s)\n- Incline DB Press 3x8-12\n- Lateral Raises 3x15\n\n...or paste JSON from AI',
-        onInput: (e) => { state.aiImportText = e.target.value; if (state.aiError) state.aiError = ''; },
-      });
-      importTa.value = state.aiImportText;
-    
-      cardTop.push(copyBtn);
-      cardTop.push(importTa);
-    
-      const bottomChildren = [];
-      if (state.aiError) {
-        bottomChildren.push(el('div', { className: 'ai-error neu-inset', textContent: state.aiError }));
-      }
-      bottomChildren.push(el('button', {
-        type: 'button',
-        className: 'ai-submit pink-grad',
-        onClick: handleAiImport,
-      }, [ICONS.plus(), el('span', { textContent: 'Review & Add to Workouts' })]));
-    
-      main.appendChild(el('div', { className: 'neu-card ai-card' }, [
-        el('div', { className: 'stack-md' }, cardTop),
-        el('div', { className: 'stack-sm' }, bottomChildren),
-      ]));
     }
+
+    main.appendChild(el('div', { className: 'neu-card ai-card' }, [
+      el('div', { className: 'stack-md' }, cardTop),
+      el('div', { className: 'stack-sm' }, bottomChildren),
+    ]));
   }
 
   function renderBottomNav(rootEl) {

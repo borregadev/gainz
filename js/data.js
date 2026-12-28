@@ -60,16 +60,9 @@
     customExerciseTimers: {},
     weeklyWorkoutGoal: null,
     updatedAt: 0,
-    aiConfig: { provider: 'gemini', apiKey: '' },
+    aiConfig: { apiKey: '' },
     prefs: { weightUnit: 'kg', autoAdvance: true, wakeLock: false },
   };
-
-  const AI_EXAMPLE_PROMPTS = [
-    'Build a 4-day Upper / Lower hypertrophy split',
-    '3-day strength plan with 45 min sessions',
-    'Full-body dumbbell workout for home',
-    '5-day Push Pull Legs gym split',
-  ];
 
   const AI_SYSTEM_PROMPT = `You are a workout program designer for the Gainz workout tracker app.
   Return ONLY valid JSON (no markdown fences, no commentary) matching this exact schema:
@@ -97,21 +90,6 @@
   - "sets" must be an integer between 1 and 12.
   - "type" must be "Strength", "Hypertrophy", or "Endurance".
   - "defaultTimerSec" must be an integer in seconds (e.g. 150 for heavy compounds, 75-90 for accessories, 60 for isolations).`;
-
-  const AI_COPY_PROMPT = `Create a workout plan for me and output ONLY valid JSON matching this exact format (no extra text):
-  {
-  "name": "Plan Name",
-  "tagline": "Short summary",
-  "days": [
-  {
-  "title": "Day 1: Workout Name",
-  "exercises": [
-    { "name": "Exercise Name", "sets": 3, "reps": "8-12", "type": "Hypertrophy", "defaultTimerSec": 90, "note": "Short form cue" }
-  ]
-  }
-  ]
-  }
-  My goal, days per week, and equipment: [FILL THIS IN]`;
 
   const EXERCISE_LIBRARY = {
     push: {
@@ -289,5 +267,5 @@
     },
   };
 
-  Object.assign(Gainz, { SVG_NS, ROMAN, STORAGE_KEY, ACTIVE_KEY, DEFAULT_DAYS, BUILT_IN_PLAN, EMPTY_STORE, AI_EXAMPLE_PROMPTS, AI_SYSTEM_PROMPT, AI_COPY_PROMPT, EXERCISE_LIBRARY });
+  Object.assign(Gainz, { SVG_NS, ROMAN, STORAGE_KEY, ACTIVE_KEY, DEFAULT_DAYS, BUILT_IN_PLAN, EMPTY_STORE, AI_SYSTEM_PROMPT, EXERCISE_LIBRARY });
 })(window.Gainz = window.Gainz || {});

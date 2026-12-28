@@ -1882,6 +1882,67 @@ cursor: pointer;
   display: block;
 }
 
+/* AI Voice Microphone */
+.ai-badge.listening {
+  color: #fb7185;
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+.ai-voice-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mic-btn {
+  flex: 1;
+  min-height: 3rem;
+  border-radius: 1rem;
+  color: #f3f4f6;
+  font-size: 0.875rem;
+  font-weight: 800;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.mic-btn:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgba(255, 46, 147, 0.45);
+}
+
+.mic-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mic-btn.listening {
+  background: linear-gradient(135deg, #e11d48, #ff1493);
+  border-color: transparent;
+  color: #ffffff;
+  animation: micPulse 1.3s ease-in-out infinite;
+}
+
+@keyframes micPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 20, 147, 0.5); }
+  50% { box-shadow: 0 0 0 10px rgba(255, 20, 147, 0); }
+}
+
+.ai-clear-btn {
+  min-height: 3rem;
+  padding: 0 1rem;
+  border-radius: 1rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 /* Modals & Builder */
 .modal-backdrop {
 position: fixed;

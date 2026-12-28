@@ -43,13 +43,11 @@
     pendingStartDayId: null,
     planToDelete: null,
     builder: null,
-    aiMode: 'generate',
     aiPrompt: '',
-    aiImportText: '',
     aiGenerating: false,
+    aiListening: false,
+    aiInterim: '',
     aiError: '',
-    aiCanFallback: false,
-    aiCopied: false,
     toast: '',
     calDate: new Date(),
     selectedCalDay: null,
@@ -119,6 +117,9 @@
   }
 
   function setMainTab(tab) {
+    if (tab !== 'ai' && state.aiListening && typeof Gainz.stopVoiceInput === 'function') {
+      Gainz.stopVoiceInput();
+    }
     state.mainTab = tab;
     if (tab === 'plans' || tab === 'days' || tab === 'workout') {
       state.lastWorkoutView = tab;
