@@ -1,7 +1,7 @@
 // App entry point: wires rendering, live timers, global events, and service worker.
 
 (function (Gainz) {
-  const { el, toDateKey, formatDuration, getStartOfWeek, state, getAllRoutines, getActiveRoutine, getSelectedDay, setRenderer, initFirebase, renderHeader, renderPlansView, renderDaysView, renderWorkoutView, renderInsightsView, renderCalendarView, renderAiView, renderBottomNav, renderBuilderModal, renderSettingsModal, renderConfirmModals, renderRestBar, renderToast } = Gainz;
+  const { el, toDateKey, formatDuration, getStartOfWeek, state, getAllRoutines, getActiveRoutine, getSelectedDay, setRenderer, initFirebase, syncWakeLock, renderHeader, renderPlansView, renderDaysView, renderWorkoutView, renderInsightsView, renderCalendarView, renderAiView, renderBottomNav, renderBuilderModal, renderSettingsModal, renderConfirmModals, renderProgressChartModal, renderSwapExerciseModal, renderRestBar, renderToast } = Gainz;
 
   const rootEl = document.getElementById('app');
 
@@ -67,6 +67,8 @@
     renderBuilderModal(rootEl);
     renderSettingsModal(rootEl, { weeklyGoal });
     renderConfirmModals(rootEl);
+    renderProgressChartModal(rootEl);
+    renderSwapExerciseModal(rootEl);
     renderRestBar(rootEl);
     renderToast(rootEl);
     renderBottomNav(rootEl);
@@ -94,6 +96,9 @@
   window.addEventListener('offline', () => { state.isOffline = true; render(); });
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); state.installPrompt = e; render(); });
   window.addEventListener('appinstalled', () => { state.installPrompt = null; render(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && typeof syncWakeLock === 'function') syncWakeLock();
+  });
 
   if ('serviceWorker' in navigator && window.isSecureContext) {
     window.addEventListener('load', () => {

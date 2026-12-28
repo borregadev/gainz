@@ -25,6 +25,7 @@
       ...EMPTY_STORE,
       ...savedStore,
       aiConfig: { ...EMPTY_STORE.aiConfig, ...(savedStore?.aiConfig || {}) },
+      prefs: { ...EMPTY_STORE.prefs, ...(savedStore?.prefs || {}) },
     },
     activeWorkout: initialActive,
     mainTab: initialActive ? 'workout' : 'plans',
@@ -52,6 +53,13 @@
     toast: '',
     calDate: new Date(),
     selectedCalDay: null,
+    expandedLogId: null,
+    logToDelete: null,
+    showAllPRs: false,
+    chartExerciseName: null,
+    swapTargetExIdx: null,
+    swapDraftName: '',
+    wakeLockActive: false,
     rest: { active: false, name: '', end: null, pausedMs: null, total: 90, running: false, done: false },
     restSec: 0,
     isOffline: typeof navigator !== 'undefined' ? !navigator.onLine : false,
@@ -74,7 +82,11 @@
 
   function getSelectedDay() {
     const days = getActiveRoutine().days || [];
-    return days.find((d) => d.id === state.activeTab) || days[0] || DEFAULT_DAYS[0];
+    const base = days.find((d) => d.id === state.activeTab) || days[0] || DEFAULT_DAYS[0];
+    if (state.activeWorkout && state.activeWorkout.dayId === base.id && Array.isArray(state.activeWorkout.sessionExercises)) {
+      return { ...base, exercises: state.activeWorkout.sessionExercises };
+    }
+    return base;
   }
 
   function persistStore(syncCloud = true) {
@@ -91,9 +103,9 @@
 
   function updateStore(patch) {
     const keys = Object.keys(patch || {});
-    const isAiOnly = keys.length > 0 && keys.every((k) => k === 'aiConfig');
+    const isLocalOnly = keys.length > 0 && keys.every((k) => k === 'aiConfig' || k === 'prefs');
     state.store = { ...state.store, ...patch };
-    persistStore(!isAiOnly);
+    persistStore(!isLocalOnly);
     render();
   }
 

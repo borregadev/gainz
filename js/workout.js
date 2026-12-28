@@ -1,7 +1,7 @@
 // Workout session flow, set tracking, and plan builder actions.
 
 (function (Gainz) {
-  const { toDateKey, state, getActiveRoutine, getSelectedDay, persistStore, updateStore, setActiveWorkout, showToast, render, unlockAudio, startRest } = Gainz;
+  const { toDateKey, state, getActiveRoutine, getSelectedDay, persistStore, updateStore, setActiveWorkout, showToast, render, unlockAudio, startRest, syncWakeLock } = Gainz;
 
   function clearDayChecks(dayObj, current = state.store.completedSets) {
     const next = { ...current };
@@ -14,12 +14,21 @@
   function startDay(dayId) {
     const activeRoutine = getActiveRoutine();
     const dayObj = (activeRoutine.days || []).find((d) => d.id === dayId);
-    state.store = { ...state.store, completedSets: clearDayChecks(dayObj) };
+    const sessionExercises = (dayObj?.exercises || []).map((ex) => ({ ...ex }));
+    state.store = { ...state.store, completedSets: clearDayChecks({ exercises: sessionExercises }) };
     persistStore(true);
     state.activeTab = dayId;
     state.currentExIdx = 0;
     state.pendingStartDayId = null;
-    setActiveWorkout({ routineId: activeRoutine.id, dayId, startTime: Date.now(), durationSec: 0 });
+    setActiveWorkout({
+      routineId: activeRoutine.id,
+      dayId,
+      startTime: Date.now(),
+      durationSec: 0,
+      sessionExercises,
+      warmupKeys: {},
+    });
+    if (typeof syncWakeLock === 'function') syncWakeLock();
   }
 
   function initiateStart(dayId) {
@@ -35,26 +44,42 @@
   function finishDay(dayId) {
     if (!state.activeWorkout || state.activeWorkout.dayId !== dayId) return;
     const dateKey = toDateKey();
-    const dayObj = (getActiveRoutine().days || []).find((d) => d.id === dayId);
+    const dayObj = getSelectedDay();
+    const warmups = state.activeWorkout.warmupKeys || {};
 
     let setsCompleted = 0;
     let sessionVolumeKg = 0;
     let sessionMaxWeight = 0;
     let sessionMaxWeightExercise = '';
+    const exercises = [];
 
     dayObj?.exercises.forEach((ex) => {
+      const exSets = [];
       for (let i = 0; i < ex.sets; i++) {
         const key = `${ex.id}_set_${i}`;
         if (state.store.completedSets[key]) {
           setsCompleted++;
           const w = parseFloat(state.store.setWeights[key]) || 0;
           const r = parseInt(state.store.setReps[key], 10) || 0;
-          sessionVolumeKg += w * r;
-          if (w > sessionMaxWeight) {
-            sessionMaxWeight = w;
-            sessionMaxWeightExercise = ex.name;
+          const isWarmup = !!warmups[key];
+          const vol = Math.round(w * r * 10) / 10;
+          if (!isWarmup) {
+            sessionVolumeKg += w * r;
+            if (w > sessionMaxWeight) {
+              sessionMaxWeight = w;
+              sessionMaxWeightExercise = ex.name;
+            }
           }
+          exSets.push(isWarmup ? { weight: w, reps: r, volume: vol, warmup: true } : { weight: w, reps: r, volume: vol });
         }
+      }
+      if (exSets.length > 0) {
+        exercises.push({
+          id: ex.id,
+          name: ex.name,
+          targetReps: ex.reps,
+          sets: exSets,
+        });
       }
     });
 
@@ -67,6 +92,7 @@
       sessionVolumeKg,
       sessionMaxWeight,
       sessionMaxWeightExercise,
+      exercises,
     };
 
     state.store = {
@@ -80,6 +106,7 @@
     persistStore(true);
     state.selectedCalDay = dateKey;
     setActiveWorkout(null);
+    if (typeof syncWakeLock === 'function') syncWakeLock();
   }
 
   function getTimerSec(ex) {
@@ -107,8 +134,9 @@
     if (done) {
       startRest(ex.name, getTimerSec(ex));
       const day = getSelectedDay();
+      const autoAdvance = state.store.prefs?.autoAdvance !== false;
       const allSetsDone = Array.from({ length: ex.sets }).every((_, sIdx) => !!nextCompleted[`${ex.id}_set_${sIdx}`]);
-      if (allSetsDone && state.currentExIdx < day.exercises.length - 1) {
+      if (autoAdvance && allSetsDone && state.currentExIdx < day.exercises.length - 1) {
         setTimeout(() => {
           state.currentExIdx = Math.min(day.exercises.length - 1, state.currentExIdx + 1);
           render();
@@ -117,6 +145,72 @@
     } else {
       render();
     }
+  }
+
+  function ensureSessionExercises() {
+    if (!state.activeWorkout) return null;
+    if (!Array.isArray(state.activeWorkout.sessionExercises)) {
+      const baseDay = (getActiveRoutine().days || []).find((d) => d.id === state.activeWorkout.dayId);
+      state.activeWorkout.sessionExercises = (baseDay?.exercises || []).map((ex) => ({ ...ex }));
+    }
+    return state.activeWorkout.sessionExercises;
+  }
+
+  function toggleWarmupSet(ex, idx) {
+    if (!state.activeWorkout) return;
+    const key = `${ex.id}_set_${idx}`;
+    const nextWarmups = { ...(state.activeWorkout.warmupKeys || {}) };
+    if (nextWarmups[key]) delete nextWarmups[key];
+    else nextWarmups[key] = true;
+    setActiveWorkout({ ...state.activeWorkout, warmupKeys: nextWarmups });
+  }
+
+  function addSessionSet(exIdx) {
+    const list = ensureSessionExercises();
+    if (!list?.[exIdx]) return;
+    const cur = list[exIdx];
+    const nextList = list.map((item, i) => (i === exIdx ? { ...item, sets: Math.min(12, (parseInt(item.sets, 10) || 1) + 1) } : item));
+    setActiveWorkout({ ...state.activeWorkout, sessionExercises: nextList });
+    showToast(`Added set ${Math.min(12, (parseInt(cur.sets, 10) || 1) + 1)}`);
+  }
+
+  function removeSessionSet(exIdx) {
+    const list = ensureSessionExercises();
+    if (!list?.[exIdx]) return;
+    const cur = list[exIdx];
+    if ((parseInt(cur.sets, 10) || 1) <= 1) return;
+    const lastIdx = cur.sets - 1;
+    const key = `${cur.id}_set_${lastIdx}`;
+    const nextCompleted = { ...state.store.completedSets };
+    delete nextCompleted[key];
+    state.store = { ...state.store, completedSets: nextCompleted };
+    persistStore(true);
+    const nextWarmups = { ...(state.activeWorkout.warmupKeys || {}) };
+    delete nextWarmups[key];
+    const nextList = list.map((item, i) => (i === exIdx ? { ...item, sets: item.sets - 1 } : item));
+    setActiveWorkout({ ...state.activeWorkout, sessionExercises: nextList, warmupKeys: nextWarmups });
+  }
+
+  function swapSessionExercise(exIdx, newName) {
+    const clean = String(newName || '').trim();
+    if (!clean) return;
+    const list = ensureSessionExercises();
+    if (!list?.[exIdx]) return;
+    const oldEx = list[exIdx];
+    const swapped = {
+      ...oldEx,
+      id: `swap_${Date.now()}_${exIdx}`,
+      name: clean,
+    };
+    const nextCompleted = { ...state.store.completedSets };
+    for (let i = 0; i < oldEx.sets; i++) delete nextCompleted[`${oldEx.id}_set_${i}`];
+    state.store = { ...state.store, completedSets: nextCompleted };
+    persistStore(true);
+    const nextList = list.map((item, i) => (i === exIdx ? swapped : item));
+    state.swapTargetExIdx = null;
+    state.swapDraftName = '';
+    setActiveWorkout({ ...state.activeWorkout, sessionExercises: nextList });
+    showToast(`Swapped to ${clean}`);
   }
 
   function openDraftInBuilder(plan) {
@@ -237,5 +331,34 @@
     updateStore({ customRoutines: [...state.store.customRoutines, copy] });
   }
 
-  Object.assign(Gainz, { clearDayChecks, startDay, initiateStart, finishDay, getTimerSec, setField, adjustField, toggleSet, openDraftInBuilder, openBuilder, saveBuilder, duplicatePlan });
+  function deleteWorkoutLog(dateKey, logId) {
+    const existing = state.store.completedWorkoutLogs?.[dateKey] || [];
+    const remaining = existing.filter((l) => String(l.id) !== String(logId));
+    const nextLogs = { ...state.store.completedWorkoutLogs };
+    if (remaining.length > 0) nextLogs[dateKey] = remaining;
+    else delete nextLogs[dateKey];
+
+    if (String(state.expandedLogId) === String(logId)) state.expandedLogId = null;
+    state.logToDelete = null;
+    state.store = { ...state.store, completedWorkoutLogs: nextLogs };
+    persistStore(true);
+    showToast('Workout log deleted');
+  }
+
+  function fillSetsFromLast(ex, lastSets) {
+    if (!Array.isArray(lastSets) || !lastSets.length) return;
+    const nextW = { ...state.store.setWeights };
+    const nextR = { ...state.store.setReps };
+    for (let i = 0; i < ex.sets; i++) {
+      const prev = lastSets[i] || lastSets[lastSets.length - 1];
+      if (!prev) continue;
+      const key = `${ex.id}_set_${i}`;
+      if (!nextW[key] && prev.weight > 0) nextW[key] = String(prev.weight);
+      if (!nextR[key] && prev.reps > 0) nextR[key] = String(prev.reps);
+    }
+    updateStore({ setWeights: nextW, setReps: nextR });
+    showToast('Prefilled from last session');
+  }
+
+  Object.assign(Gainz, { clearDayChecks, startDay, initiateStart, finishDay, deleteWorkoutLog, fillSetsFromLast, toggleWarmupSet, addSessionSet, removeSessionSet, swapSessionExercise, getTimerSec, setField, adjustField, toggleSet, openDraftInBuilder, openBuilder, saveBuilder, duplicatePlan });
 })(window.Gainz = window.Gainz || {});

@@ -137,5 +137,189 @@
     eyeOff: () => svgIcon([{ d: 'M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24M1 1l22 22' }], { size: 16 }),
   };
 
-  Object.assign(Gainz, { loadJson, toDateKey, formatDuration, formatShortTimer, formatUkDate, getStartOfWeek, emptyExercise, emptyDay, el, svgIcon, ICONS });
+  function estimate1RM(weight, reps) {
+    const w = parseFloat(weight) || 0;
+    const r = parseInt(reps, 10) || 0;
+    if (w <= 0 || r <= 0) return 0;
+    if (r === 1) return Math.round(w * 10) / 10;
+    return Math.round(w * (1 + r / 30) * 10) / 10;
+  }
+
+  function parseTopRepTarget(repsStr) {
+    const nums = String(repsStr || '').match(/\d+/g);
+    if (!nums || !nums.length) return 0;
+    return Math.max(...nums.map((n) => parseInt(n, 10) || 0));
+  }
+
+  function getAllWorkoutLogs(completedWorkoutLogs = {}) {
+    return Object.entries(completedWorkoutLogs)
+      .flatMap(([dateKey, logs]) => (Array.isArray(logs) ? logs : []).map((l) => ({ ...l, dateKey })))
+      .sort((a, b) => Number(b.id) - Number(a.id));
+  }
+
+  function getWeightUnit(store) {
+    return store?.prefs?.weightUnit === 'lb' ? 'lb' : 'kg';
+  }
+
+  function getExerciseHistory(completedWorkoutLogs, exName) {
+    const norm = String(exName || '').trim().toLowerCase();
+    if (!norm) return [];
+    const logs = getAllWorkoutLogs(completedWorkoutLogs).slice().reverse(); // oldest -> newest
+    const points = [];
+    logs.forEach((log) => {
+      if (!Array.isArray(log.exercises)) return;
+      const match = log.exercises.find((e) => e && String(e.name || '').trim().toLowerCase() === norm && Array.isArray(e.sets) && e.sets.length > 0);
+      if (!match) return;
+      const working = match.sets.filter((s) => !s?.warmup && (parseFloat(s?.weight) || 0) > 0);
+      if (!working.length) return;
+      const maxWeight = Math.max(...working.map((s) => parseFloat(s.weight) || 0));
+      const est1RM = Math.max(...working.map((s) => estimate1RM(s.weight, s.reps)));
+      const volume = Math.round(working.reduce((sum, s) => sum + ((parseFloat(s.weight) || 0) * (parseInt(s.reps, 10) || 0)), 0));
+      points.push({ dateKey: log.dateKey, maxWeight, est1RM, volume, sets: working });
+    });
+    return points;
+  }
+
+  function classifyMuscleGroup(name) {
+    const s = String(name || '').toLowerCase();
+    if (/\b(curl|curls|tricep|triceps|bicep|biceps|pushdown|pushdowns|skull\s*crusher|skull\s*crushers|dip|dips|kickback|kickbacks)\b/.test(s)) return 'Arms';
+    if (/\b(overhead\s+.*extension|triceps\s+extension)\b/.test(s)) return 'Arms';
+    if (/\b(crunch|crunches|plank|planks|dead\s*bug|dead\s*bugs|hollow|leg\s*raise|leg\s*raises|ab\s*wheel|russian\s*twist|russian\s*twists|carry|carries|core)\b/.test(s)) return 'Core';
+    if (/\b(squat|squats|leg\s*press|lunge|lunges|split\s*squat|rdl|rdls|deadlift|deadlifts|hamstring|hamstrings|leg\s*curl|leg\s*curls|leg\s*ext|leg\s*extension|leg\s*extensions|hip\s*thrust|hip\s*thrusts|glute|glutes|pull-through|pull-throughs|calf|calves|step-up|step-ups|good\s*morning|good\s*mornings|frog\s*pump|frog\s*pumps|wall\s*sit|nordic)\b/.test(s)) return 'Legs';
+    if (/\b(shoulder|shoulders|overhead|ohp|lateral\s*raise|lateral\s*raises|rear\s*delt|face\s*pull|face\s*pulls|arnold|pike|handstand|upright\s*row|upright\s*rows|pec\s*deck|reverse)\b/.test(s)) return 'Shoulders';
+    if (/\b(pull-up|pull-ups|chin-up|chin-ups|pulldown|pulldowns|row|rows|lat|lats|back)\b/.test(s)) return 'Back';
+    if (/\b(bench|press|chest|fly|flye|flyes|crossover|crossovers|push-up|push-ups)\b/.test(s)) return 'Chest';
+    return 'Other';
+  }
+
+  function getWeeklyMuscleSets(completedWorkoutLogs, monday, now = new Date()) {
+    const counts = { Chest: 0, Back: 0, Legs: 0, Shoulders: 0, Arms: 0, Core: 0 };
+    Object.entries(completedWorkoutLogs || {}).forEach(([dateKey, logs]) => {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const logDate = new Date(y, m - 1, d);
+      if (logDate < monday || logDate > now) return;
+      (Array.isArray(logs) ? logs : []).forEach((log) => {
+        if (!Array.isArray(log.exercises)) return;
+        log.exercises.forEach((ex) => {
+          const workingCount = (ex.sets || []).filter((s) => !s?.warmup).length;
+          if (!workingCount) return;
+          const grp = classifyMuscleGroup(ex.name);
+          if (grp in counts) counts[grp] += workingCount;
+        });
+      });
+    });
+    return counts;
+  }
+
+  function getWeeklyStreak(completedWorkoutLogs, weeklyGoal, now = new Date()) {
+    const goal = Math.max(1, parseInt(weeklyGoal, 10) || 1);
+    const weekCounts = new Map();
+    Object.entries(completedWorkoutLogs || {}).forEach(([dateKey, logs]) => {
+      if (!Array.isArray(logs) || !logs.length) return;
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const logDate = new Date(y, m - 1, d);
+      const wkKey = toDateKey(getStartOfWeek(logDate));
+      weekCounts.set(wkKey, (weekCounts.get(wkKey) || 0) + logs.length);
+    });
+    let streak = 0;
+    const cursor = getStartOfWeek(now);
+    const currentKey = toDateKey(cursor);
+    if ((weekCounts.get(currentKey) || 0) >= goal) {
+      streak = 1;
+      cursor.setDate(cursor.getDate() - 7);
+    } else {
+      cursor.setDate(cursor.getDate() - 7);
+    }
+    for (let i = 0; i < 104; i++) {
+      const k = toDateKey(cursor);
+      if ((weekCounts.get(k) || 0) >= goal) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 7);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  function getLastExerciseRecord(completedWorkoutLogs, exId, exName) {
+    const normName = String(exName || '').trim().toLowerCase();
+    const logs = getAllWorkoutLogs(completedWorkoutLogs);
+    for (const log of logs) {
+      if (!Array.isArray(log.exercises)) continue;
+      let match = log.exercises.find((item) => item && item.id === exId && Array.isArray(item.sets) && item.sets.length > 0);
+      if (!match && normName) {
+        match = log.exercises.find((item) => item && String(item.name || '').trim().toLowerCase() === normName && Array.isArray(item.sets) && item.sets.length > 0);
+      }
+      if (match) {
+        const workingSets = match.sets.filter((s) => !s?.warmup);
+        return { dateKey: log.dateKey, sets: workingSets.length ? workingSets : match.sets };
+      }
+    }
+    return null;
+  }
+
+  function getExercisePRs(completedWorkoutLogs) {
+    const byName = new Map();
+    const logs = getAllWorkoutLogs(completedWorkoutLogs);
+    logs.forEach((log) => {
+      if (Array.isArray(log.exercises) && log.exercises.length > 0) {
+        log.exercises.forEach((ex) => {
+          const name = String(ex?.name || '').trim();
+          if (!name || !Array.isArray(ex.sets)) return;
+          const key = name.toLowerCase();
+          ex.sets.forEach((s) => {
+            if (s?.warmup) return;
+            const w = parseFloat(s?.weight) || 0;
+            const r = parseInt(s?.reps, 10) || 0;
+            if (w <= 0) return;
+            const e1rm = estimate1RM(w, r);
+            const cur = byName.get(key) || {
+              name,
+              maxWeight: 0,
+              maxWeightReps: 0,
+              maxWeightDate: log.dateKey,
+              est1RM: 0,
+              est1RMDate: log.dateKey,
+            };
+            if (w > cur.maxWeight || (w === cur.maxWeight && r > cur.maxWeightReps)) {
+              cur.maxWeight = w;
+              cur.maxWeightReps = r;
+              cur.maxWeightDate = log.dateKey;
+            }
+            if (e1rm > cur.est1RM) {
+              cur.est1RM = e1rm;
+              cur.est1RMDate = log.dateKey;
+            }
+            byName.set(key, cur);
+          });
+        });
+      } else if ((log.sessionMaxWeight || 0) > 0 && log.sessionMaxWeightExercise) {
+        const name = String(log.sessionMaxWeightExercise).trim();
+        const key = name.toLowerCase();
+        const cur = byName.get(key) || {
+          name,
+          maxWeight: 0,
+          maxWeightReps: 0,
+          maxWeightDate: log.dateKey,
+          est1RM: 0,
+          est1RMDate: log.dateKey,
+        };
+        if (log.sessionMaxWeight > cur.maxWeight) {
+          cur.maxWeight = log.sessionMaxWeight;
+          cur.maxWeightReps = 0;
+          cur.maxWeightDate = log.dateKey;
+        }
+        byName.set(key, cur);
+      }
+    });
+    return Array.from(byName.values()).sort((a, b) => (b.est1RM || b.maxWeight) - (a.est1RM || a.maxWeight) || b.maxWeight - a.maxWeight);
+  }
+
+  Object.assign(Gainz, {
+    loadJson, toDateKey, formatDuration, formatShortTimer, formatUkDate, getStartOfWeek,
+    emptyExercise, emptyDay, el, svgIcon, ICONS,
+    estimate1RM, parseTopRepTarget, getAllWorkoutLogs, getLastExerciseRecord, getExercisePRs,
+    getWeightUnit, getExerciseHistory, classifyMuscleGroup, getWeeklyMuscleSets, getWeeklyStreak,
+  });
 })(window.Gainz = window.Gainz || {});

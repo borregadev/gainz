@@ -1,7 +1,7 @@
 // Tab views and shared navigation chrome.
 
 (function (Gainz) {
-  const { SVG_NS, ROMAN, STORAGE_KEY, AI_EXAMPLE_PROMPTS, AI_COPY_PROMPT, el, ICONS, toDateKey, formatDuration, formatShortTimer, formatUkDate, state, getSelectedDay, persistStore, setActiveWorkout, setMainTab, showToast, render, clearDayChecks, initiateStart, finishDay, getTimerSec, setField, adjustField, toggleSet, openBuilder, duplicatePlan, handleAiGenerate, handleAiImport } = Gainz;
+  const { SVG_NS, ROMAN, STORAGE_KEY, AI_EXAMPLE_PROMPTS, AI_COPY_PROMPT, el, ICONS, toDateKey, formatDuration, formatShortTimer, formatUkDate, parseTopRepTarget, getLastExerciseRecord, getExercisePRs, getWeightUnit, getWeeklyMuscleSets, getWeeklyStreak, state, getSelectedDay, persistStore, setActiveWorkout, setMainTab, showToast, render, clearDayChecks, initiateStart, finishDay, fillSetsFromLast, toggleWarmupSet, addSessionSet, removeSessionSet, swapSessionExercise, getTimerSec, setField, adjustField, toggleSet, openBuilder, duplicatePlan, handleAiGenerate, handleAiImport } = Gainz;
 
   let swipeStartX = null;
 
@@ -60,6 +60,7 @@
       }, [
         el('span', { className: 'week-day-label', textContent: label }),
         el('span', { className: 'week-day-num tabular-nums', textContent: String(d.getDate()) }),
+        isCompleted ? el('span', { className: 'week-day-dot', 'aria-hidden': 'true' }) : null,
       ]);
     });
     
@@ -323,16 +324,32 @@
         onClick: () => { state.expandedNotes[ex.id] = !noteOpen; render(); },
       }, [ICONS.edit()]));
     
+      const unit = getWeightUnit(state.store);
+      const warmups = state.activeWorkout?.warmupKeys || {};
+      const lastRec = getLastExerciseRecord(state.store.completedWorkoutLogs, ex.id, ex.name);
+      const topTarget = parseTopRepTarget(ex.reps);
+      const canOverload = !!(
+        lastRec
+        && lastRec.sets.length >= ex.sets
+        && topTarget > 0
+        && lastRec.sets.every((s) => (parseFloat(s.weight) || 0) > 0 && (parseInt(s.reps, 10) || 0) >= topTarget)
+      );
+      const suggestWeight = canOverload
+        ? Number((Math.max(...lastRec.sets.map((s) => parseFloat(s.weight) || 0)) + 2.5).toFixed(1))
+        : 0;
+
       const setsStack = el('div', { className: 'stack-sm', style: 'flex:1' });
       for (let i = 0; i < ex.sets; i++) {
         const key = `${ex.id}_set_${i}`;
         const done = !!state.store.completedSets[key];
+        const isWarmup = !!warmups[key];
+        const prevSet = lastRec?.sets?.[i] || null;
         const wInp = el('input', {
           type: 'number',
           inputMode: 'decimal',
           step: '0.5',
           min: '0',
-          placeholder: '0',
+          placeholder: prevSet?.weight > 0 ? String(prevSet.weight) : '0',
           className: 'stepper-input tabular-nums',
           value: state.store.setWeights[key] || '',
           onChange: (e) => setField('setWeights', key, e.target.value),
@@ -341,21 +358,34 @@
           type: 'number',
           inputMode: 'numeric',
           min: '0',
-          placeholder: '0',
+          placeholder: prevSet?.reps > 0 ? String(prevSet.reps) : '0',
           className: 'stepper-input tabular-nums',
           value: state.store.setReps[key] || '',
           onChange: (e) => setField('setReps', key, e.target.value),
         });
     
-        setsStack.appendChild(el('div', { className: `set-box neu-inset${done ? ' done' : ''}` }, [
-          el('span', { className: 'set-label', textContent: `Set ${i + 1}` }),
+        setsStack.appendChild(el('div', { className: `set-box neu-inset${done ? ' done' : ''}${isWarmup ? ' warmup' : ''}` }, [
+          el('div', { className: 'set-label-row' }, [
+            el('div', { style: 'display:flex;align-items:center;gap:0.45rem' }, [
+              el('span', { className: 'set-label', style: 'margin-bottom:0', textContent: isWarmup ? `Set ${i + 1} · Warm-up` : `Set ${i + 1}` }),
+              el('button', {
+                type: 'button',
+                className: `warmup-btn${isWarmup ? ' active' : ''}`,
+                title: 'Toggle warm-up set (excluded from PRs)',
+                'aria-label': 'Toggle warm-up set',
+                textContent: 'W',
+                onClick: () => toggleWarmupSet(ex, i),
+              }),
+            ]),
+            prevSet ? el('span', { className: 'prev-set-hint tabular-nums', textContent: `Prev: ${prevSet.weight} ${unit} × ${prevSet.reps}` }) : null,
+          ]),
           el('div', { className: 'stepper-grid' }, [
             el('div', {}, [
-              el('label', { className: 'stepper-field-label', textContent: 'Weight (kg)' }),
+              el('label', { className: 'stepper-field-label', textContent: `Weight (${unit})` }),
               el('div', { className: 'stepper-control' }, [
-                el('button', { type: 'button', className: 'stepper-btn neu-btn', 'aria-label': 'Decrease weight', onClick: () => adjustField('setWeights', key, -2.5, true) }, [ICONS.minus()]),
+                el('button', { type: 'button', className: 'stepper-btn neu-btn', 'aria-label': 'Decrease weight', onClick: () => adjustField('setWeights', key, unit === 'lb' ? -5 : -2.5, true) }, [ICONS.minus()]),
                 wInp,
-                el('button', { type: 'button', className: 'stepper-btn neu-btn', 'aria-label': 'Increase weight', onClick: () => adjustField('setWeights', key, 2.5, true) }, [ICONS.plus()]),
+                el('button', { type: 'button', className: 'stepper-btn neu-btn', 'aria-label': 'Increase weight', onClick: () => adjustField('setWeights', key, unit === 'lb' ? 5 : 2.5, true) }, [ICONS.plus()]),
               ]),
             ]),
             el('div', {}, [
@@ -384,6 +414,45 @@
           el('div', { className: 'card-actions' }, rightControls),
         ]),
       ];
+
+      if (lastRec) {
+        const shortDate = formatUkDate(lastRec.dateKey).slice(0, 5);
+        const summary = lastRec.sets.map((s) => `${s.weight}×${s.reps}`).join(', ');
+        const hasEmptyInputs = Array.from({ length: ex.sets }).some((_, idx) => {
+          const k = `${ex.id}_set_${idx}`;
+          return !state.store.setWeights[k] || !state.store.setReps[k];
+        });
+        activeCardChildren.push(el('div', { className: 'last-rec-bar neu-inset' }, [
+          el('div', { className: 'last-rec-text tabular-nums', textContent: `Last (${shortDate}): ${summary}` }),
+          hasEmptyInputs ? el('button', {
+            type: 'button',
+            className: 'ai-link-btn',
+            textContent: 'Fill',
+            onClick: () => fillSetsFromLast(ex, lastRec.sets),
+          }) : null,
+        ]));
+        if (canOverload && suggestWeight > 0) {
+          activeCardChildren.push(el('div', { className: 'overload-pill', textContent: `↑ Hit all reps last time — try ${suggestWeight} ${unit}` }));
+        }
+      }
+
+      if (state.editingTimerExId === ex.id) {
+        const presetRow = el('div', { className: 'preset-row' }, [
+          { label: '60s', sec: 60 },
+          { label: '90s', sec: 90 },
+          { label: '2m', sec: 120 },
+          { label: '3m', sec: 180 },
+        ].map((p) => el('button', {
+          type: 'button',
+          className: `preset-chip neu-inset neu-btn${getTimerSec(ex) === p.sec ? ' active' : ''}`,
+          textContent: p.label,
+          onClick: () => {
+            state.editingTimerExId = null;
+            setField('customExerciseTimers', ex.id, p.sec);
+          },
+        })));
+        activeCardChildren.push(presetRow);
+      }
     
       if (noteOpen) {
         activeCardChildren.push(el('textarea', {
@@ -395,6 +464,33 @@
         }));
       }
       activeCardChildren.push(setsStack);
+
+      activeCardChildren.push(el('div', { className: 'session-tools-row' }, [
+        el('button', {
+          type: 'button',
+          className: 'session-tool-btn neu-inset neu-btn',
+          disabled: ex.sets <= 1,
+          textContent: '− Set',
+          onClick: () => removeSessionSet(safeIdx),
+        }),
+        el('button', {
+          type: 'button',
+          className: 'session-tool-btn neu-inset neu-btn',
+          disabled: ex.sets >= 12,
+          textContent: '+ Set',
+          onClick: () => addSessionSet(safeIdx),
+        }),
+        el('button', {
+          type: 'button',
+          className: 'session-tool-btn neu-inset neu-btn swap-tool',
+          textContent: '⇄ Swap',
+          onClick: () => {
+            state.swapTargetExIdx = safeIdx;
+            state.swapDraftName = '';
+            render();
+          },
+        }),
+      ]));
     
       const activeShell = el('div', {
         className: 'active-shell',
@@ -516,9 +612,16 @@
     const goalNum = el('div', { className: 'goal-num tabular-nums' }, [String(workoutsThisWeek)]);
     goalNum.appendChild(el('span', { className: 'goal-denom', textContent: ` / ${weeklyGoal}` }));
     
+    const unit = getWeightUnit(state.store);
+    const streak = getWeeklyStreak(state.store.completedWorkoutLogs, weeklyGoal);
+    const muscleCounts = getWeeklyMuscleSets(state.store.completedWorkoutLogs, monday);
+
     main.appendChild(el('div', { className: 'neu-card insights-card goal-row' }, [
       el('div', { style: 'min-width:0' }, [
-        el('div', { className: 'goal-kicker' }, [ICONS.fire(), el('span', { textContent: 'This Week' })]),
+        el('div', { style: 'display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap' }, [
+          el('div', { className: 'goal-kicker' }, [ICONS.fire(), el('span', { textContent: 'This Week' })]),
+          streak > 0 ? el('span', { className: 'streak-pill tabular-nums', textContent: `🔥 ${streak} wk streak` }) : null,
+        ]),
         goalNum,
         el('p', { className: 'goal-sub', textContent: workoutsThisWeek >= weeklyGoal ? 'Weekly goal smashed!' : `${weeklyGoal - workoutsThisWeek} workout${weeklyGoal - workoutsThisWeek === 1 ? '' : 's'} left this week` }),
       ]),
@@ -557,10 +660,32 @@
     main.appendChild(el('div', { className: 'neu-card insights-card stack-sm' }, [
       el('div', { className: 'top-bar-row' }, [
         el('span', { style: 'font-size:0.875rem;font-weight:900;color:#fff', textContent: 'Weekly Volume' }),
-        el('span', { className: 'preview-meta tabular-nums', style: 'font-size:0.75rem;font-weight:700', textContent: `${Math.round(dailyVolume.reduce((s, d) => s + d.vol, 0)).toLocaleString()} kg` }),
+        el('span', { className: 'preview-meta tabular-nums', style: 'font-size:0.75rem;font-weight:700', textContent: `${Math.round(dailyVolume.reduce((s, d) => s + d.vol, 0)).toLocaleString()} ${unit}` }),
       ]),
       barsEl,
     ]));
+
+    const muscleEntries = Object.entries(muscleCounts);
+    const totalMuscleSets = muscleEntries.reduce((s, [, v]) => s + v, 0);
+    if (totalMuscleSets > 0) {
+      const maxMuscle = Math.max(1, ...muscleEntries.map(([, v]) => v));
+      const muscleRows = muscleEntries.map(([label, count]) => {
+        const fill = el('div', { className: `muscle-bar-fill${count > 0 ? ' has-val' : ''}` });
+        fill.style.width = `${count > 0 ? Math.max(8, Math.round((count / maxMuscle) * 100)) : 0}%`;
+        return el('div', { className: 'muscle-row' }, [
+          el('span', { className: 'muscle-label', textContent: label }),
+          el('div', { className: 'muscle-track neu-inset' }, [fill]),
+          el('span', { className: 'muscle-val tabular-nums', textContent: `${count}` }),
+        ]);
+      });
+      main.appendChild(el('div', { className: 'neu-card insights-card stack-sm' }, [
+        el('div', { className: 'top-bar-row' }, [
+          el('span', { style: 'font-size:0.875rem;font-weight:900;color:#fff', textContent: 'Sets by Muscle (This Week)' }),
+          el('span', { style: 'font-size:0.75rem;font-weight:700;color:#6b7280', textContent: `${totalMuscleSets} sets` }),
+        ]),
+        el('div', { className: 'stack-xs' }, muscleRows),
+      ]));
+    }
     
     main.appendChild(el('div', { className: 'neu-card pr-card' }, [
       el('div', { className: 'pr-left' }, [
@@ -570,12 +695,55 @@
           el('div', { className: 'plan-title', style: 'font-size:1rem', textContent: maxWeight > 0 ? maxExercise : 'Log a lift to set PR' }),
         ]),
       ]),
-      el('div', { className: 'pr-val tabular-nums', textContent: maxWeight > 0 ? `${maxWeight} kg` : '—' }),
+      el('div', { className: 'pr-val tabular-nums', textContent: maxWeight > 0 ? `${maxWeight} ${unit}` : '—' }),
     ]));
     
+    const exercisePRs = getExercisePRs(state.store.completedWorkoutLogs);
+    const prLimit = state.showAllPRs ? exercisePRs.length : 5;
+    if (exercisePRs.length > 0) {
+      const prRows = exercisePRs.slice(0, prLimit).map((pr) => el('button', {
+        type: 'button',
+        className: 'session-row neu-inset session-row-btn',
+        onClick: () => { state.chartExerciseName = pr.name; render(); },
+      }, [
+        el('div', { style: 'min-width:0;flex:1;text-align:left' }, [
+          el('div', { style: 'font-size:0.875rem;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', textContent: pr.name }),
+          el('div', { style: 'font-size:0.6875rem;font-weight:600;color:#9ca3af', textContent: `Best: ${pr.maxWeight} ${unit}${pr.maxWeightReps > 0 ? ` × ${pr.maxWeightReps}` : ''} · ${formatUkDate(pr.maxWeightDate)}` }),
+        ]),
+        pr.est1RM > 0
+          ? el('span', { className: 'pr-1rm-pill tabular-nums', textContent: `${pr.est1RM} ${unit} 1RM` })
+          : el('span', { className: 'pr-1rm-pill tabular-nums', textContent: `${pr.maxWeight} ${unit}` }),
+      ]));
+      const prHeadRight = exercisePRs.length > 5
+        ? el('button', {
+            type: 'button',
+            className: 'ai-link-btn',
+            textContent: state.showAllPRs ? 'Show less' : `Show all (${exercisePRs.length})`,
+            onClick: () => { state.showAllPRs = !state.showAllPRs; render(); },
+          })
+        : el('span', { style: 'font-size:0.75rem;font-weight:700;color:#6b7280', textContent: `${exercisePRs.length} lift${exercisePRs.length === 1 ? '' : 's'}` });
+      main.appendChild(el('div', { className: 'neu-card insights-card stack-sm' }, [
+        el('div', { className: 'top-bar-row' }, [
+          el('span', { style: 'font-size:0.875rem;font-weight:900;color:#fff', textContent: 'Exercise PRs' }),
+          prHeadRight,
+        ]),
+        el('div', { className: 'stack-xs' }, prRows),
+      ]));
+    }
+
     if (allLogs.length > 0) {
-      const rows = allLogs.slice(0, 3).map((log) => el('div', { className: 'session-row neu-inset' }, [
-        el('div', { style: 'min-width:0' }, [
+      const rows = allLogs.slice(0, 3).map((log) => el('button', {
+        type: 'button',
+        className: 'session-row neu-inset session-row-btn',
+        onClick: () => {
+          const [y, m] = log.dateKey.split('-').map(Number);
+          if (y && m) state.calDate = new Date(y, m - 1, 1);
+          state.selectedCalDay = log.dateKey;
+          state.expandedLogId = log.id;
+          setMainTab('calendar');
+        },
+      }, [
+        el('div', { style: 'min-width:0;text-align:left' }, [
           el('div', { style: 'font-size:0.875rem;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', textContent: log.dayTitle }),
           el('div', { style: 'font-size:0.6875rem;font-weight:600;color:#9ca3af', textContent: `${formatUkDate(log.dateKey)} · ${log.setsCompleted} sets · ${Math.round(log.sessionVolumeKg || 0).toLocaleString()} kg` }),
         ]),
@@ -662,13 +830,64 @@
     main.appendChild(el('div', { className: 'neu-card insights-card stack-xs' }, [calGrid]));
     
     const logList = activeDayLogs.length > 0
-      ? el('div', { className: 'stack-xs' }, activeDayLogs.map((log) => el('div', { className: 'session-row neu-inset' }, [
-          el('div', { style: 'min-width:0' }, [
-            el('div', { style: 'font-size:0.875rem;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', textContent: log.dayTitle }),
-            el('div', { className: 'ex-reps', style: 'font-size:0.75rem', textContent: `${log.setsCompleted} sets · ${Math.round(log.sessionVolumeKg || 0).toLocaleString()} kg` }),
-          ]),
-          el('span', { className: 'font-mono', style: 'font-size:0.75rem;font-weight:700;color:#34d399;flex-shrink:0', textContent: formatDuration(log.durationSec) }),
-        ])))
+      ? el('div', { className: 'stack-xs' }, activeDayLogs.map((log) => {
+          const isOpen = String(state.expandedLogId) === String(log.id);
+          const cardChildren = [
+            el('button', {
+              type: 'button',
+              className: 'log-toggle-btn',
+              onClick: () => {
+                state.expandedLogId = isOpen ? null : log.id;
+                render();
+              },
+            }, [
+              el('div', { style: 'min-width:0;text-align:left;flex:1' }, [
+                el('div', { style: 'font-size:0.875rem;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', textContent: log.dayTitle }),
+                el('div', { className: 'ex-reps', style: 'font-size:0.75rem', textContent: `${log.setsCompleted} sets · ${Math.round(log.sessionVolumeKg || 0).toLocaleString()} kg` }),
+              ]),
+              el('div', { style: 'display:flex;align-items:center;gap:0.5rem;flex-shrink:0' }, [
+                el('span', { className: 'font-mono', style: 'font-size:0.75rem;font-weight:700;color:#34d399', textContent: formatDuration(log.durationSec) }),
+                el('span', { style: `color:#6b7280;display:inline-flex;transform:rotate(${isOpen ? '90deg' : '0deg'});transition:transform 0.15s ease` }, [ICONS.chevRight()]),
+              ]),
+            ]),
+          ];
+
+          if (isOpen) {
+            const detailChildren = [];
+            if (Array.isArray(log.exercises) && log.exercises.length > 0) {
+              const calUnit = getWeightUnit(state.store);
+              log.exercises.forEach((ex) => {
+                const setsText = (ex.sets || []).map((s) => `${s.weight}×${s.reps}${s.warmup ? ' (W)' : ''}`).join('  ·  ');
+                const exVol = Math.round((ex.sets || []).filter((s) => !s?.warmup).reduce((sum, s) => sum + ((parseFloat(s.weight) || 0) * (parseInt(s.reps, 10) || 0)), 0));
+                detailChildren.push(el('div', { className: 'log-ex-item' }, [
+                  el('div', { className: 'top-bar-row' }, [
+                    el('span', { className: 'log-ex-name', textContent: ex.name }),
+                    exVol > 0 ? el('span', { className: 'log-ex-vol tabular-nums', textContent: `${exVol.toLocaleString()} ${calUnit}` }) : null,
+                  ]),
+                  el('div', { className: 'log-ex-sets tabular-nums', textContent: setsText || 'No sets recorded' }),
+                ]));
+              });
+            } else {
+              const fallbackTxt = log.sessionMaxWeight > 0
+                ? `Summary log only · Top lift: ${log.sessionMaxWeightExercise || 'Lift'} (${log.sessionMaxWeight} kg)`
+                : 'Summary log only — future workouts will record every set.';
+              detailChildren.push(el('div', { className: 'log-ex-sets', textContent: fallbackTxt }));
+            }
+
+            detailChildren.push(el('button', {
+              type: 'button',
+              className: 'log-delete-btn neu-btn',
+              onClick: () => {
+                state.logToDelete = { dateKey: activeDateKey, log };
+                render();
+              },
+            }, [ICONS.trash(), el('span', { textContent: 'Delete Log' })]));
+
+            cardChildren.push(el('div', { className: 'log-details stack-xs' }, detailChildren));
+          }
+
+          return el('div', { className: `log-card neu-inset${isOpen ? ' open' : ''}` }, cardChildren);
+        }))
       : el('div', { className: 'ex-reps', style: 'text-align:center;padding:1rem 0', textContent: 'Rest day — no workouts logged' });
     
     main.appendChild(el('div', { className: 'neu-card insights-card stack-sm' }, [

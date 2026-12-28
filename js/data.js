@@ -61,6 +61,7 @@
     weeklyWorkoutGoal: null,
     updatedAt: 0,
     aiConfig: { provider: 'gemini', apiKey: '' },
+    prefs: { weightUnit: 'kg', autoAdvance: true, wakeLock: false },
   };
 
   const AI_EXAMPLE_PROMPTS = [

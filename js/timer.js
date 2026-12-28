@@ -5,6 +5,31 @@
 
   let audioCtx = null;
   let restIntervalId = null;
+  let wakeLockSentinel = null;
+
+  async function syncWakeLock() {
+    const shouldHold = !!(state.activeWorkout && state.store.prefs?.wakeLock);
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    if (!nav?.wakeLock?.request) {
+      state.wakeLockActive = false;
+      return;
+    }
+    try {
+      if (shouldHold && (!wakeLockSentinel || wakeLockSentinel.released)) {
+        wakeLockSentinel = await nav.wakeLock.request('screen');
+        state.wakeLockActive = true;
+        wakeLockSentinel.addEventListener?.('release', () => {
+          state.wakeLockActive = false;
+        });
+      } else if (!shouldHold && wakeLockSentinel) {
+        await wakeLockSentinel.release().catch(() => {});
+        wakeLockSentinel = null;
+        state.wakeLockActive = false;
+      }
+    } catch {
+      state.wakeLockActive = false;
+    }
+  }
 
   function unlockAudio() {
     try {
@@ -137,5 +162,5 @@
     fillEl.className = `rest-progress-fill${r.done ? ' done' : ''}`;
   }
 
-  Object.assign(Gainz, { unlockAudio, playBeep, syncRestLoop, startRest, addRest, updateRestBarDom });
+  Object.assign(Gainz, { unlockAudio, playBeep, syncRestLoop, startRest, addRest, updateRestBarDom, syncWakeLock });
 })(window.Gainz = window.Gainz || {});

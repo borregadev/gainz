@@ -1,7 +1,7 @@
 // Modals, overlays, floating rest timer bar, and toast notifications.
 
 (function (Gainz) {
-  const { ROMAN, STORAGE_KEY, ACTIVE_KEY, BUILT_IN_PLAN, EMPTY_STORE, el, ICONS, emptyExercise, emptyDay, formatDuration, state, updateStore, render, unlockAudio, syncRestLoop, addRest, saveBuilder, signInWithGoogle, signOutUser, deleteCloudStore } = Gainz;
+  const { SVG_NS, ROMAN, STORAGE_KEY, ACTIVE_KEY, BUILT_IN_PLAN, EMPTY_STORE, EXERCISE_LIBRARY, el, ICONS, emptyExercise, emptyDay, toDateKey, formatDuration, formatUkDate, getWeightUnit, getExerciseHistory, classifyMuscleGroup, state, getSelectedDay, updateStore, showToast, render, unlockAudio, syncRestLoop, addRest, syncWakeLock, saveBuilder, deleteWorkoutLog, swapSessionExercise, signInWithGoogle, signOutUser, deleteCloudStore } = Gainz;
 
   function googleLogoSvg() {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -299,6 +299,118 @@
         }));
       }
       modalChildren.push(el('div', { className: 'settings-divider stack-xs' }, aiSectionChildren));
+
+      // Preferences (device-local: unit, auto-advance, wake lock)
+      const prefs = { ...EMPTY_STORE.prefs, ...(state.store.prefs || {}) };
+      const unit = prefs.weightUnit === 'lb' ? 'lb' : 'kg';
+      const setPref = (patch) => {
+        const nextPrefs = { ...prefs, ...patch };
+        updateStore({ prefs: nextPrefs });
+        if ('wakeLock' in patch && typeof syncWakeLock === 'function') syncWakeLock();
+      };
+      modalChildren.push(el('div', { className: 'settings-divider stack-sm' }, [
+        el('div', { style: 'font-size:0.875rem;font-weight:800;color:#fff', textContent: 'Workout Preferences' }),
+        el('div', { className: 'pref-row' }, [
+          el('span', { className: 'pref-label', textContent: 'Weight Unit' }),
+          el('div', { className: 'ai-seg neu-inset', style: 'width:7.5rem;padding:0.2rem;gap:0.2rem' }, [
+            el('button', { type: 'button', className: `ai-seg-btn${unit === 'kg' ? ' active' : ''}`, style: 'min-height:2rem;font-size:0.75rem', textContent: 'kg', onClick: () => setPref({ weightUnit: 'kg' }) }),
+            el('button', { type: 'button', className: `ai-seg-btn${unit === 'lb' ? ' active' : ''}`, style: 'min-height:2rem;font-size:0.75rem', textContent: 'lb', onClick: () => setPref({ weightUnit: 'lb' }) }),
+          ]),
+        ]),
+        el('button', {
+          type: 'button',
+          className: 'pref-toggle-row neu-inset neu-btn',
+          onClick: () => setPref({ autoAdvance: prefs.autoAdvance === false }),
+        }, [
+          el('span', { className: 'pref-label', textContent: 'Auto-advance after last set' }),
+          el('span', { className: `toggle-pill${prefs.autoAdvance !== false ? ' on' : ''}`, textContent: prefs.autoAdvance !== false ? 'ON' : 'OFF' }),
+        ]),
+        el('button', {
+          type: 'button',
+          className: 'pref-toggle-row neu-inset neu-btn',
+          onClick: () => setPref({ wakeLock: !prefs.wakeLock }),
+        }, [
+          el('span', { className: 'pref-label', textContent: 'Keep screen awake during workout' }),
+          el('span', { className: `toggle-pill${prefs.wakeLock ? ' on' : ''}`, textContent: prefs.wakeLock ? 'ON' : 'OFF' }),
+        ]),
+      ]));
+
+      // Backup & Restore (JSON Export / Import)
+      modalChildren.push(el('div', { className: 'settings-divider stack-xs' }, [
+        el('div', { style: 'font-size:0.875rem;font-weight:800;color:#fff', textContent: 'Backup & Restore' }),
+        el('div', { className: 'btn-row' }, [
+          el('button', {
+            type: 'button',
+            className: 'btn-secondary neu-btn',
+            style: 'flex:1;min-height:2.75rem;display:inline-flex;align-items:center;justify-content:center;gap:0.4rem',
+            onClick: () => {
+              try {
+                const { aiConfig, ...exportSafe } = state.store;
+                const blob = new Blob([JSON.stringify({ app: 'gainz', exportedAt: new Date().toISOString(), data: exportSafe }, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `gainz-backup-${toDateKey()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('Backup downloaded');
+              } catch {
+                showToast('Could not export backup');
+              }
+            },
+          }, [ICONS.download(), el('span', { textContent: 'Export' })]),
+          el('button', {
+            type: 'button',
+            className: 'btn-secondary neu-btn',
+            style: 'flex:1;min-height:2.75rem',
+            textContent: 'Import',
+            onClick: () => {
+              const inp = document.createElement('input');
+              inp.type = 'file';
+              inp.accept = 'application/json,.json';
+              inp.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  try {
+                    const parsed = JSON.parse(String(reader.result || ''));
+                    const d = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+                    if (!d || typeof d !== 'object') throw new Error('Invalid backup');
+                    const curRoutines = state.store.customRoutines || [];
+                    const rMap = new Map(curRoutines.map((r) => [r.id, r]));
+                    (Array.isArray(d.customRoutines) ? d.customRoutines : []).forEach((r) => { if (r?.id && !rMap.has(r.id)) rMap.set(r.id, r); });
+                    const mergedLogs = { ...(state.store.completedWorkoutLogs || {}) };
+                    Object.entries(d.completedWorkoutLogs || {}).forEach(([dk, arr]) => {
+                      if (!Array.isArray(arr)) return;
+                      const seen = new Set((mergedLogs[dk] || []).map((l) => String(l.id)));
+                      const next = [...(mergedLogs[dk] || [])];
+                      arr.forEach((l) => { if (l?.id && !seen.has(String(l.id))) { seen.add(String(l.id)); next.push(l); } });
+                      if (next.length) mergedLogs[dk] = next;
+                    });
+                    updateStore({
+                      customRoutines: Array.from(rMap.values()).slice(0, 100),
+                      completedWorkoutLogs: mergedLogs,
+                      setWeights: { ...(state.store.setWeights || {}), ...(d.setWeights || {}) },
+                      setReps: { ...(state.store.setReps || {}), ...(d.setReps || {}) },
+                      userNotes: { ...(state.store.userNotes || {}), ...(d.userNotes || {}) },
+                      customExerciseTimers: { ...(state.store.customExerciseTimers || {}), ...(d.customExerciseTimers || {}) },
+                      weeklyWorkoutGoal: d.weeklyWorkoutGoal ?? state.store.weeklyWorkoutGoal ?? null,
+                    });
+                    showToast('Backup imported');
+                  } catch {
+                    showToast('Invalid backup file');
+                  }
+                };
+                reader.readAsText(file);
+              });
+              inp.click();
+            },
+          }),
+        ]),
+      ]));
     
       if (state.installPrompt) {
         modalChildren.push(el('div', { style: 'padding-top:0.5rem;border-top:1px solid rgba(255,255,255,0.06)' }, [
@@ -375,6 +487,20 @@
       ]));
     }
     
+    if (state.logToDelete) {
+      const { dateKey, log } = state.logToDelete;
+      rootEl.appendChild(el('div', { className: 'modal-backdrop' }, [
+        el('div', { className: 'neu-card modal-card stack-md' }, [
+          el('h3', { style: 'margin:0;font-size:1.125rem;font-weight:900;color:#fff', textContent: 'Delete Workout Log?' }),
+          el('p', { className: 'ex-reps', style: 'margin:0', textContent: `Remove ${log.dayTitle} from ${formatUkDate(dateKey)}? This updates your stats and cloud backup.` }),
+          el('div', { className: 'btn-row' }, [
+            el('button', { type: 'button', className: 'btn-secondary neu-btn', style: 'flex:1', textContent: 'Cancel', onClick: () => { state.logToDelete = null; render(); } }),
+            el('button', { type: 'button', className: 'btn-danger', textContent: 'Delete', onClick: () => deleteWorkoutLog(dateKey, log.id) }),
+          ]),
+        ]),
+      ]));
+    }
+
     if (state.showClearModal) {
       rootEl.appendChild(el('div', { className: 'modal-backdrop' }, [
         el('div', { className: 'neu-card modal-card stack-md' }, [
@@ -457,6 +583,180 @@
     }
   }
 
+  function renderProgressChartModal(rootEl) {
+    if (!state.chartExerciseName) return;
+    const exName = state.chartExerciseName;
+    const unit = getWeightUnit(state.store);
+    const points = getExerciseHistory(state.store.completedWorkoutLogs, exName);
+
+    const body = [];
+    if (!points.length) {
+      body.push(el('p', { className: 'ex-reps', style: 'text-align:center;padding:1.25rem 0', textContent: 'Complete working sets of this exercise to plot your progress over time.' }));
+    } else {
+      const latest = points[points.length - 1];
+      const best1rm = Math.max(...points.map((p) => p.est1RM));
+      const bestW = Math.max(...points.map((p) => p.maxWeight));
+      body.push(el('div', { className: 'stats-grid-3' }, [
+        el('div', { className: 'neu-inset stat-tile' }, [
+          el('div', { className: 'stat-val tabular-nums', style: 'font-size:1rem', textContent: `${bestW} ${unit}` }),
+          el('div', { className: 'stat-lbl', textContent: 'Best' }),
+        ]),
+        el('div', { className: 'neu-inset stat-tile' }, [
+          el('div', { className: 'stat-val tabular-nums', style: 'font-size:1rem;color:#ff2e93', textContent: `${best1rm}` }),
+          el('div', { className: 'stat-lbl', textContent: `Est 1RM` }),
+        ]),
+        el('div', { className: 'neu-inset stat-tile' }, [
+          el('div', { className: 'stat-val emerald tabular-nums', style: 'font-size:1rem', textContent: String(points.length) }),
+          el('div', { className: 'stat-lbl', textContent: 'Sessions' }),
+        ]),
+      ]));
+
+      // SVG line chart of Est. 1RM (or Best Weight)
+      const W = 280;
+      const H = 130;
+      const padX = 16;
+      const padY = 18;
+      const vals = points.map((p) => p.est1RM || p.maxWeight);
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const span = maxV - minV || 10;
+      const coords = points.map((p, i) => {
+        const x = points.length === 1 ? W / 2 : padX + (i / (points.length - 1)) * (W - padX * 2);
+        const y = H - padY - (((vals[i] - minV) / span) * (H - padY * 2));
+        return { x, y, val: vals[i], dateKey: p.dateKey };
+      });
+
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.setAttribute('class', 'progress-chart-svg');
+
+      [0.25, 0.5, 0.75].forEach((frac) => {
+        const gy = padY + frac * (H - padY * 2);
+        const line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', String(padX));
+        line.setAttribute('x2', String(W - padX));
+        line.setAttribute('y1', String(gy));
+        line.setAttribute('y2', String(gy));
+        line.setAttribute('stroke', 'rgba(255,255,255,0.06)');
+        line.setAttribute('stroke-width', '1');
+        svg.appendChild(line);
+      });
+
+      if (coords.length > 1) {
+        const poly = document.createElementNS(SVG_NS, 'polyline');
+        poly.setAttribute('fill', 'none');
+        poly.setAttribute('stroke', '#ff2e93');
+        poly.setAttribute('stroke-width', '2.5');
+        poly.setAttribute('stroke-linecap', 'round');
+        poly.setAttribute('stroke-linejoin', 'round');
+        poly.setAttribute('points', coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' '));
+        svg.appendChild(poly);
+      }
+
+      coords.forEach((c) => {
+        const dot = document.createElementNS(SVG_NS, 'circle');
+        dot.setAttribute('cx', c.x.toFixed(1));
+        dot.setAttribute('cy', c.y.toFixed(1));
+        dot.setAttribute('r', '4');
+        dot.setAttribute('fill', '#ff66b2');
+        dot.setAttribute('stroke', '#171920');
+        dot.setAttribute('stroke-width', '1.5');
+        svg.appendChild(dot);
+      });
+
+      body.push(el('div', { className: 'neu-inset', style: 'border-radius:1rem;padding:0.75rem' }, [
+        el('div', { className: 'top-bar-row', style: 'margin-bottom:0.35rem' }, [
+          el('span', { style: 'font-size:0.6875rem;font-weight:700;color:#9ca3af', textContent: `Est. 1RM (${unit})` }),
+          el('span', { className: 'tabular-nums', style: 'font-size:0.6875rem;font-weight:700;color:#d1d5db', textContent: `${formatUkDate(points[0].dateKey).slice(0, 5)} → ${formatUkDate(latest.dateKey).slice(0, 5)}` }),
+        ]),
+        svg,
+      ]));
+
+      const recentHist = points.slice().reverse().slice(0, 5).map((p) => el('div', { className: 'session-row neu-inset' }, [
+        el('div', { style: 'min-width:0' }, [
+          el('div', { style: 'font-size:0.8125rem;font-weight:700;color:#fff', textContent: formatUkDate(p.dateKey) }),
+          el('div', { className: 'ex-reps tabular-nums', style: 'font-size:0.75rem', textContent: p.sets.map((s) => `${s.weight}×${s.reps}`).join(' · ') }),
+        ]),
+        el('span', { className: 'pr-1rm-pill tabular-nums', textContent: `${p.est1RM} ${unit}` }),
+      ]));
+      body.push(el('div', { className: 'stack-xs' }, recentHist));
+    }
+
+    rootEl.appendChild(el('div', { className: 'modal-backdrop' }, [
+      el('div', { className: 'neu-card modal-card stack-md' }, [
+        el('div', { className: 'top-bar-row' }, [
+          el('h3', { style: 'margin:0;font-size:1.0625rem;font-weight:900;color:#fff;overflow-wrap:anywhere', textContent: exName }),
+          el('button', { type: 'button', className: 'icon-btn-sq neu-btn', 'aria-label': 'Close chart', onClick: () => { state.chartExerciseName = null; render(); } }, [ICONS.close()]),
+        ]),
+        ...body,
+        el('button', { type: 'button', className: 'btn-primary pink-grad', style: 'width:100%', textContent: 'Done', onClick: () => { state.chartExerciseName = null; render(); } }),
+      ]),
+    ]));
+  }
+
+  function renderSwapExerciseModal(rootEl) {
+    if (state.swapTargetExIdx == null || !state.activeWorkout) return;
+    const idx = state.swapTargetExIdx;
+    const day = getSelectedDay();
+    const curEx = day.exercises[idx];
+    if (!curEx) return;
+
+    const muscleToLib = { Chest: 'push', Back: 'pull', Legs: 'quads', Shoulders: 'shoulders', Arms: 'biceps', Core: 'core' };
+    const libKey = muscleToLib[classifyMuscleGroup(curEx.name)] || 'push';
+    const rawSuggestions = [
+      ...(EXERCISE_LIBRARY[libKey]?.gym || []),
+      ...(EXERCISE_LIBRARY[libKey]?.dumbbell || []),
+      ...(libKey === 'biceps' ? EXERCISE_LIBRARY.triceps?.gym || [] : []),
+      ...(libKey === 'quads' ? EXERCISE_LIBRARY.posterior?.gym || [] : []),
+    ];
+    const seen = new Set([curEx.name.toLowerCase()]);
+    const suggestions = rawSuggestions
+      .map((item) => item.name)
+      .filter((name) => {
+        const k = name.toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 6);
+
+    const customInp = el('input', {
+      type: 'text',
+      className: 'field-input neu-inset',
+      placeholder: 'Or type any exercise name...',
+      value: state.swapDraftName || '',
+      onInput: (e) => { state.swapDraftName = e.target.value; },
+    });
+
+    rootEl.appendChild(el('div', { className: 'modal-backdrop' }, [
+      el('div', { className: 'neu-card modal-card stack-md' }, [
+        el('div', { className: 'top-bar-row' }, [
+          el('div', { style: 'min-width:0' }, [
+            el('h3', { style: 'margin:0;font-size:1.0625rem;font-weight:900;color:#fff', textContent: 'Swap Exercise' }),
+            el('p', { className: 'ex-reps', style: 'font-size:0.75rem', textContent: `Replacing “${curEx.name}” for today only` }),
+          ]),
+          el('button', { type: 'button', className: 'icon-btn-sq neu-btn', 'aria-label': 'Close swap', onClick: () => { state.swapTargetExIdx = null; render(); } }, [ICONS.close()]),
+        ]),
+        el('div', { className: 'stack-xs' }, suggestions.map((name) => el('button', {
+          type: 'button',
+          className: 'ai-prompt neu-inset neu-btn',
+          textContent: name,
+          onClick: () => swapSessionExercise(idx, name),
+        }))),
+        el('div', { className: 'key-row' }, [
+          customInp,
+          el('button', {
+            type: 'button',
+            className: 'timer-ok-btn',
+            style: 'min-height:2.75rem;padding:0 1rem;border-radius:0.875rem',
+            textContent: 'Swap',
+            onClick: () => swapSessionExercise(idx, state.swapDraftName),
+          }),
+        ]),
+      ]),
+    ]));
+  }
+
   function renderToast(rootEl) {
     if (state.toast) {
       rootEl.appendChild(el('div', { className: `toast-pill${state.rest.active ? ' above-rest' : ''}` }, [
@@ -466,5 +766,5 @@
     }
   }
 
-  Object.assign(Gainz, { renderBuilderModal, renderSettingsModal, renderConfirmModals, renderRestBar, renderToast });
+  Object.assign(Gainz, { renderBuilderModal, renderSettingsModal, renderConfirmModals, renderProgressChartModal, renderSwapExerciseModal, renderRestBar, renderToast });
 })(window.Gainz = window.Gainz || {});

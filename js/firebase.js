@@ -81,6 +81,7 @@
       weeklyWorkoutGoal: cloudStore.weeklyWorkoutGoal ?? localStore.weeklyWorkoutGoal ?? null,
       updatedAt: Math.max(localStore.updatedAt || 0, cloudStore.updatedAt || 0, Date.now()),
       aiConfig: { ...EMPTY_STORE.aiConfig, ...(localStore.aiConfig || {}) },
+      prefs: { ...EMPTY_STORE.prefs, ...(localStore.prefs || {}) },
     };
   }
 
@@ -188,6 +189,7 @@
           ...EMPTY_STORE,
           ...toCloudPayload(cloud),
           aiConfig: { ...EMPTY_STORE.aiConfig, ...(local.aiConfig || {}) },
+          prefs: { ...EMPTY_STORE.prefs, ...(local.prefs || {}) },
         };
         state.syncStatus = 'synced';
         state.syncError = '';
