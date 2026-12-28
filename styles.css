@@ -1943,6 +1943,126 @@ cursor: pointer;
   flex-shrink: 0;
 }
 
+.live-voice-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 9999px;
+  background-color: var(--inset);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  color: #fb7185;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.voice-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: #fb7185;
+}
+
+.live-orb-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0 0.25rem;
+}
+
+.live-orb {
+  width: 5.75rem;
+  height: 5.75rem;
+  border-radius: 9999px;
+  border: 0;
+  background: linear-gradient(135deg, #ff2e93, #ff1493);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+  box-shadow: 0 10px 28px rgba(255, 20, 147, 0.28);
+}
+
+.live-orb:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.live-orb:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.live-orb.listening {
+  background: linear-gradient(135deg, #10b981, #059669);
+  animation: orbListen 1.5s ease-in-out infinite;
+}
+
+.live-orb.listening.muted {
+  background: linear-gradient(135deg, #4b5563, #374151);
+  animation: none;
+}
+
+.live-orb.speaking {
+  background: linear-gradient(135deg, #ff66b2, #ff1493);
+  animation: orbSpeak 0.9s ease-in-out infinite;
+}
+
+@keyframes orbListen {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); transform: scale(1); }
+  50% { box-shadow: 0 0 0 16px rgba(52, 211, 153, 0); transform: scale(1.04); }
+}
+
+@keyframes orbSpeak {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 46, 147, 0.65); transform: scale(1); }
+  50% { box-shadow: 0 0 0 18px rgba(255, 46, 147, 0); transform: scale(1.06); }
+}
+
+.mic-btn.muted-btn {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.transcript-box {
+  width: 100%;
+  border-radius: 1rem;
+  padding: 0.75rem;
+  max-height: 11rem;
+  overflow-y: auto;
+}
+
+.transcript-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: #e5e7eb;
+}
+
+.transcript-bubble.user {
+  text-align: right;
+  color: #f3f4f6;
+}
+
+.transcript-bubble.model {
+  text-align: left;
+  color: #fbcfe8;
+}
+
+.transcript-role {
+  font-size: 0.625rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
 /* Modals & Builder */
 .modal-backdrop {
 position: fixed;

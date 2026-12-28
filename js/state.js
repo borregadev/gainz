@@ -45,8 +45,9 @@
     builder: null,
     aiPrompt: '',
     aiGenerating: false,
-    aiListening: false,
-    aiInterim: '',
+    liveVoiceStatus: 'idle',
+    liveTranscript: [],
+    aiMuted: false,
     aiError: '',
     toast: '',
     calDate: new Date(),
@@ -117,9 +118,6 @@
   }
 
   function setMainTab(tab) {
-    if (tab !== 'ai' && state.aiListening && typeof Gainz.stopVoiceInput === 'function') {
-      Gainz.stopVoiceInput();
-    }
     state.mainTab = tab;
     if (tab === 'plans' || tab === 'days' || tab === 'workout') {
       state.lastWorkoutView = tab;

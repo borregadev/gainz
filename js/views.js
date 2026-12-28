@@ -1,7 +1,7 @@
 // Tab views and shared navigation chrome.
 
 (function (Gainz) {
-  const { SVG_NS, ROMAN, STORAGE_KEY, el, ICONS, toDateKey, formatDuration, formatShortTimer, formatUkDate, parseTopRepTarget, getLastExerciseRecord, getExercisePRs, getWeightUnit, getWeeklyMuscleSets, getWeeklyStreak, state, getSelectedDay, persistStore, setActiveWorkout, setMainTab, showToast, render, clearDayChecks, initiateStart, finishDay, fillSetsFromLast, toggleWarmupSet, addSessionSet, removeSessionSet, swapSessionExercise, getTimerSec, setField, adjustField, toggleSet, openBuilder, duplicatePlan, toggleVoiceInput, handleAiGenerate } = Gainz;
+  const { SVG_NS, ROMAN, STORAGE_KEY, el, ICONS, toDateKey, formatDuration, formatShortTimer, formatUkDate, parseTopRepTarget, getLastExerciseRecord, getExercisePRs, getWeightUnit, getWeeklyMuscleSets, getWeeklyStreak, state, getSelectedDay, persistStore, setActiveWorkout, setMainTab, showToast, render, clearDayChecks, initiateStart, finishDay, fillSetsFromLast, toggleWarmupSet, addSessionSet, removeSessionSet, swapSessionExercise, getTimerSec, setField, adjustField, toggleSet, openBuilder, duplicatePlan, toggleLiveVoice, stopLiveVoice, toggleMuteLiveVoice, handleAiGenerate } = Gainz;
 
   let swipeStartX = null;
 
@@ -19,6 +19,17 @@
       }, [
         el('span', { className: 'ping-dot' }),
         el('span', { id: 'header-live-timer', className: 'font-mono tabular-nums', textContent: formatDuration(state.activeWorkout.durationSec) }),
+      ]));
+    }
+    if (state.liveVoiceStatus !== 'idle') {
+      leftHeader.push(el('button', {
+        type: 'button',
+        className: 'live-voice-pill',
+        onClick: () => stopLiveVoice(),
+        title: 'End Live Voice',
+      }, [
+        el('span', { className: 'voice-dot' }),
+        el('span', { textContent: 'End AI' }),
       ]));
     }
     if (state.isOffline) {
@@ -902,97 +913,137 @@
   function renderAiView(main) {
     const hasKey = !!(state.store.aiConfig?.apiKey || '').trim();
     const isLive = hasKey && !state.isOffline;
+    const vs = state.liveVoiceStatus || 'idle';
+    const inCall = vs !== 'idle';
+
+    const badgeText = vs === 'connecting'
+      ? 'Connecting…'
+      : vs === 'speaking'
+        ? 'Speaking'
+        : vs === 'listening'
+          ? (state.aiMuted ? 'Muted' : 'Listening')
+          : isLive
+            ? 'Gemini Live'
+            : hasKey
+              ? 'Offline'
+              : 'Setup Needed';
 
     main.appendChild(el('div', { className: 'plans-hero' }, [
       el('div', { className: 'plans-hero-row' }, [
         el('h2', { className: 'plans-hero-title', textContent: 'AI Coach' }),
         el('span', {
-          className: `ai-badge neu-inset${state.aiListening ? ' listening' : isLive ? ' live' : ''}`,
-          textContent: state.aiListening ? 'Listening…' : isLive ? 'Gemini' : hasKey ? 'Offline' : 'Setup Needed',
+          className: `ai-badge neu-inset${inCall ? ' listening' : isLive ? ' live' : ''}`,
+          textContent: badgeText,
         }),
       ]),
     ]));
 
-    const cardTop = [
-      el('div', { className: 'ai-head-row' }, [
-        el('div', { className: 'ai-icon-box neu-inset' }, [ICONS.sparkles()]),
-        el('div', { style: 'min-width:0' }, [
-          el('h3', { style: 'margin:0;font-size:1.125rem;font-weight:900;color:#fff', textContent: 'Gemini Workout Coach' }),
-          el('p', { style: 'margin:0.125rem 0 0;font-size:0.8125rem;color:#9ca3af;line-height:1.4', textContent: 'Speak or type your goals and Gemini will build a plan for your Workouts tab.' }),
-        ]),
+    // Live Voice Hero Orb Card
+    const orbLabel = vs === 'connecting'
+      ? 'Connecting to Gemini…'
+      : vs === 'speaking'
+        ? 'Gemini is speaking…'
+        : vs === 'listening'
+          ? (state.aiMuted ? 'Mic muted' : 'Listening — talk naturally')
+          : 'Tap to talk live with Gemini';
+
+    const orbSub = inCall
+      ? 'Say “create a 4-day push pull legs plan” and it opens in Workouts.'
+      : 'Two-way real-time voice coaching with Gemini Live.';
+
+    const orbContent = vs === 'connecting'
+      ? [el('span', { className: 'spinner', style: 'width:1.75rem;height:1.75rem;border-width:3px' })]
+      : [inCall ? ICONS.stop() : ICONS.mic()];
+
+    const voiceControls = [
+      el('button', {
+        type: 'button',
+        className: `live-orb ${vs}${state.aiMuted ? ' muted' : ''}`,
+        'aria-label': inCall ? 'End live voice call' : 'Start live voice call',
+        disabled: !hasKey || state.isOffline,
+        onClick: () => toggleLiveVoice(),
+      }, orbContent),
+      el('div', { style: 'text-align:center' }, [
+        el('div', { style: 'font-size:1rem;font-weight:900;color:#fff', textContent: orbLabel }),
+        el('p', { className: 'ex-reps', style: 'font-size:0.75rem;margin-top:0.2rem', textContent: orbSub }),
       ]),
     ];
 
-    const promptTa = el('textarea', {
-      rows: '5',
-      className: 'ai-textarea neu-inset',
-      placeholder: 'Tap the mic and talk, or type e.g. “Build a 4-day Upper / Lower hypertrophy split for the gym”',
-      disabled: state.aiGenerating,
-      onInput: (e) => { state.aiPrompt = e.target.value; if (state.aiError) state.aiError = ''; },
-    });
-    promptTa.value = state.aiListening && state.aiInterim
-      ? [state.aiPrompt, state.aiInterim].filter(Boolean).join(' ')
-      : state.aiPrompt;
-
-    const micBtn = el('button', {
-      type: 'button',
-      className: `mic-btn neu-btn${state.aiListening ? ' listening' : ''}`,
-      'aria-label': state.aiListening ? 'Stop voice input' : 'Talk to AI with microphone',
-      title: state.aiListening ? 'Stop listening' : 'Talk with microphone',
-      disabled: state.aiGenerating,
-      onClick: () => toggleVoiceInput(),
-    }, [state.aiListening ? ICONS.stop() : ICONS.mic(), el('span', { textContent: state.aiListening ? 'Stop Listening' : 'Talk with Mic' })]);
-
-    const voiceActions = el('div', { className: 'ai-voice-row' }, [
-      micBtn,
-      (state.aiPrompt || '').trim() && !state.aiListening && !state.aiGenerating
-        ? el('button', {
-            type: 'button',
-            className: 'ai-clear-btn neu-inset neu-btn',
-            textContent: 'Clear',
-            onClick: () => { state.aiPrompt = ''; state.aiError = ''; render(); },
-          })
-        : null,
-    ]);
-
-    cardTop.push(el('div', { className: 'stack-sm' }, [promptTa, voiceActions]));
-
-    const bottomChildren = [];
-    if (state.aiError) {
-      bottomChildren.push(el('div', { className: 'ai-error neu-inset', textContent: state.aiError }));
-    }
-
-    if (!hasKey) {
-      bottomChildren.push(el('button', {
-        type: 'button',
-        className: 'ai-submit pink-grad',
-        onClick: () => { state.showSettingsModal = true; render(); },
-      }, [ICONS.settings(), el('span', { textContent: 'Add Gemini API Key' })]));
-    } else {
-      bottomChildren.push(el('button', {
-        type: 'button',
-        disabled: state.aiGenerating || state.isOffline,
-        className: 'ai-submit pink-grad',
-        onClick: () => handleAiGenerate(),
-      }, state.aiGenerating
-        ? [el('span', { className: 'spinner' }), el('span', { textContent: 'Generating with Gemini…' })]
-        : [ICONS.sparkles(), el('span', { textContent: 'Generate with Gemini' })]));
-
-      bottomChildren.push(el('div', { className: 'ai-hint-row' }, [
-        el('span', { textContent: state.isOffline ? 'Offline — reconnect to use Gemini.' : 'Powered by gemini-3.5-flash-lite' }),
+    if (inCall) {
+      voiceControls.push(el('div', { className: 'ai-voice-row', style: 'width:100%' }, [
         el('button', {
           type: 'button',
-          className: 'ai-link-btn',
-          textContent: 'Key Settings',
-          onClick: () => { state.showSettingsModal = true; render(); },
+          className: `mic-btn neu-inset neu-btn${state.aiMuted ? ' muted-btn' : ''}`,
+          textContent: state.aiMuted ? 'Unmute Mic' : 'Mute Mic',
+          onClick: () => toggleMuteLiveVoice(),
+        }),
+        el('button', {
+          type: 'button',
+          className: 'mic-btn listening',
+          textContent: 'End Call',
+          onClick: () => stopLiveVoice(),
         }),
       ]));
     }
 
-    main.appendChild(el('div', { className: 'neu-card ai-card' }, [
-      el('div', { className: 'stack-md' }, cardTop),
-      el('div', { className: 'stack-sm' }, bottomChildren),
-    ]));
+    const transcript = state.liveTranscript || [];
+    if (transcript.length > 0) {
+      voiceControls.push(el('div', { className: 'transcript-box neu-inset stack-xs' },
+        transcript.map((item) => el('div', { className: `transcript-bubble ${item.role}` }, [
+          el('span', { className: 'transcript-role', textContent: item.role === 'user' ? 'You' : 'Gemini' }),
+          el('span', { textContent: item.text }),
+        ]))
+      ));
+    }
+
+    const voiceCardChildren = [el('div', { className: 'live-orb-wrap' }, voiceControls)];
+    if (state.aiError) {
+      voiceCardChildren.push(el('div', { className: 'ai-error neu-inset', textContent: state.aiError }));
+    }
+
+    if (!hasKey) {
+      voiceCardChildren.push(el('button', {
+        type: 'button',
+        className: 'ai-submit pink-grad',
+        onClick: () => { state.showSettingsModal = true; render(); },
+      }, [ICONS.settings(), el('span', { textContent: 'Add Gemini API Key' })]));
+    }
+
+    main.appendChild(el('div', { className: 'neu-card ai-card' }, voiceCardChildren));
+
+    // Compact Text Prompt Card
+    if (hasKey) {
+      const promptTa = el('textarea', {
+        rows: '2',
+        className: 'ai-textarea neu-inset',
+        placeholder: 'Or type a workout request…',
+        disabled: state.aiGenerating,
+        onInput: (e) => { state.aiPrompt = e.target.value; if (state.aiError) state.aiError = ''; },
+      });
+      promptTa.value = state.aiPrompt;
+
+      main.appendChild(el('div', { className: 'neu-card insights-card stack-sm' }, [
+        promptTa,
+        el('button', {
+          type: 'button',
+          disabled: state.aiGenerating || state.isOffline,
+          className: 'ai-submit pink-grad',
+          style: 'min-height:2.875rem',
+          onClick: () => handleAiGenerate(),
+        }, state.aiGenerating
+          ? [el('span', { className: 'spinner' }), el('span', { textContent: 'Generating…' })]
+          : [ICONS.sparkles(), el('span', { textContent: 'Generate Workout Plan' })]),
+        el('div', { className: 'ai-hint-row' }, [
+          el('span', { textContent: state.isOffline ? 'Offline — reconnect for Gemini.' : 'Live: gemini-live-1 · Text: gemini-3.5-flash-lite' }),
+          el('button', {
+            type: 'button',
+            className: 'ai-link-btn',
+            textContent: 'Key Settings',
+            onClick: () => { state.showSettingsModal = true; render(); },
+          }),
+        ]),
+      ]));
+    }
   }
 
   function renderBottomNav(rootEl) {

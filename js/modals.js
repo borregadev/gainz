@@ -259,7 +259,7 @@
       const aiSectionChildren = [
         el('div', {}, [
           el('div', { style: 'font-size:0.875rem;font-weight:800;color:#fff', textContent: 'Gemini API Key' }),
-          el('p', { className: 'ex-reps', style: 'font-size:0.75rem', textContent: 'Stored only on this device. Powers the AI Coach with gemini-3.5-flash-lite.' }),
+          el('p', { className: 'ex-reps', style: 'font-size:0.75rem', textContent: 'Stored only on this device. Powers Gemini Live Voice and text workout generation.' }),
         ]),
         el('div', { className: 'key-row' }, [
           keyInput,
