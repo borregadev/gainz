@@ -1,7 +1,7 @@
 // Workout session flow, set tracking, and plan builder actions.
 
 (function (Gainz) {
-  const { toDateKey, state, getActiveRoutine, getSelectedDay, persistStore, updateStore, setActiveWorkout, showToast, render, unlockAudio, startRest, syncWakeLock } = Gainz;
+  const { toDateKey, estimate1RM, getAllWorkoutLogs, getExercisePRs, getWeightUnit, state, getActiveRoutine, getSelectedDay, persistStore, updateStore, setActiveWorkout, showToast, render, unlockAudio, startRest, syncWakeLock } = Gainz;
 
   function clearDayChecks(dayObj, current = state.store.completedSets) {
     const next = { ...current };
@@ -83,6 +83,23 @@
       }
     });
 
+    // Compute post-workout recap against previous history before appending this session
+    const prevPRs = new Map(getExercisePRs(state.store.completedWorkoutLogs).map((p) => [p.name.toLowerCase(), p]));
+    const prevSameDay = getAllWorkoutLogs(state.store.completedWorkoutLogs).find((l) => l.dayId === dayId);
+    const newPRs = [];
+    exercises.forEach((ex) => {
+      const working = ex.sets.filter((s) => !s?.warmup && (parseFloat(s.weight) || 0) > 0);
+      if (!working.length) return;
+      const bestW = Math.max(...working.map((s) => parseFloat(s.weight) || 0));
+      const best1RM = Math.max(...working.map((s) => estimate1RM(s.weight, s.reps)));
+      const prev = prevPRs.get(ex.name.toLowerCase());
+      if (!prev || bestW > prev.maxWeight || (best1RM > 0 && best1RM > (prev.est1RM || 0))) {
+        newPRs.push({ name: ex.name, weight: bestW, est1RM: best1RM });
+      }
+    });
+    const prevVol = prevSameDay?.sessionVolumeKg || 0;
+    const volumeDeltaPct = prevVol > 0 ? Math.round(((sessionVolumeKg - prevVol) / prevVol) * 100) : null;
+
     const logEntry = {
       id: Date.now().toString(),
       dayId,
@@ -93,6 +110,16 @@
       sessionMaxWeight,
       sessionMaxWeightExercise,
       exercises,
+    };
+
+    state.lastRecap = {
+      dayTitle: logEntry.dayTitle,
+      durationSec: logEntry.durationSec,
+      setsCompleted,
+      sessionVolumeKg: Math.round(sessionVolumeKg),
+      volumeDeltaPct,
+      newPRs,
+      unit: getWeightUnit(state.store),
     };
 
     state.store = {

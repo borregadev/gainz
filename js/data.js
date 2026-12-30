@@ -60,9 +60,20 @@
     customExerciseTimers: {},
     weeklyWorkoutGoal: null,
     updatedAt: 0,
-    aiConfig: { apiKey: '' },
+    aiConfig: { apiKey: '', voice: 'Kore' },
     prefs: { weightUnit: 'kg', autoAdvance: true, wakeLock: false },
   };
+
+  const GEMINI_VOICES = [
+    { id: 'Kore', label: 'Kore', desc: 'Firm' },
+    { id: 'Zephyr', label: 'Zephyr', desc: 'Bright' },
+    { id: 'Aoede', label: 'Aoede', desc: 'Breezy' },
+    { id: 'Leda', label: 'Leda', desc: 'Youthful' },
+    { id: 'Puck', label: 'Puck', desc: 'Upbeat' },
+    { id: 'Charon', label: 'Charon', desc: 'Calm' },
+    { id: 'Fenrir', label: 'Fenrir', desc: 'Energetic' },
+    { id: 'Orus', label: 'Orus', desc: 'Steady' },
+  ];
 
   const AI_SYSTEM_PROMPT = `You are a workout program designer for the Gainz workout tracker app.
   Return ONLY valid JSON (no markdown fences, no commentary) matching this exact schema:
@@ -267,5 +278,5 @@
     },
   };
 
-  Object.assign(Gainz, { SVG_NS, ROMAN, STORAGE_KEY, ACTIVE_KEY, DEFAULT_DAYS, BUILT_IN_PLAN, EMPTY_STORE, AI_SYSTEM_PROMPT, EXERCISE_LIBRARY });
+  Object.assign(Gainz, { SVG_NS, ROMAN, STORAGE_KEY, ACTIVE_KEY, DEFAULT_DAYS, BUILT_IN_PLAN, EMPTY_STORE, AI_SYSTEM_PROMPT, GEMINI_VOICES, EXERCISE_LIBRARY });
 })(window.Gainz = window.Gainz || {});

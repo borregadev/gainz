@@ -2063,6 +2063,190 @@ cursor: pointer;
   color: var(--muted);
 }
 
+.voice-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.voice-pill {
+  padding: 0.5rem 0.25rem;
+  border-radius: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  cursor: pointer;
+  font-family: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #d1d5db;
+}
+
+.voice-pill.active {
+  background: linear-gradient(135deg, #ff2e93, #ff1493);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.voice-pill-name {
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.voice-pill-desc {
+  font-size: 0.625rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+/* AI-first: Recap card, Proactive Coach banner, Floating hands-free Mic FAB */
+.recap-card {
+  border-radius: 1.5rem;
+  padding: 1rem 1.125rem;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.recap-kicker {
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #34d399;
+}
+
+.recap-close-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--inset);
+  color: var(--muted);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.recap-pr-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding-top: 0.25rem;
+}
+
+.coach-banner {
+  border-radius: 1.25rem;
+  padding: 0.875rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.coach-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.coach-banner-icon {
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 0.875rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pink-bright);
+  flex-shrink: 0;
+}
+
+.coach-banner-text {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #e5e7eb;
+  line-height: 1.35;
+}
+
+.coach-banner-btn {
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 0.75rem;
+  color: var(--pink-light);
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.voice-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: 5.5rem;
+  z-index: 45;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 9999px;
+  border: 0;
+  background: linear-gradient(135deg, #ff2e93, #ff1493);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(255, 20, 147, 0.4);
+}
+
+.voice-fab.above-rest {
+  bottom: 11.75rem;
+}
+
+.voice-fab.listening {
+  background: linear-gradient(135deg, #10b981, #059669);
+  animation: orbListen 1.5s ease-in-out infinite;
+}
+
+.voice-fab.speaking {
+  background: linear-gradient(135deg, #ff66b2, #ff1493);
+  animation: orbSpeak 0.9s ease-in-out infinite;
+}
+
+/* Exercise Movement Illustrations */
+.ex-illus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.875rem;
+  flex-shrink: 0;
+  padding: 0.2rem;
+}
+
+.ex-illus-xs {
+  width: 2.75rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+}
+
+.ex-illus-sm {
+  width: 3.5rem;
+  height: 2.625rem;
+}
+
+.ex-illus-lg {
+  width: 4.25rem;
+  height: 3.125rem;
+  border-radius: 1rem;
+}
+
+.ex-illus-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 /* Modals & Builder */
 .modal-backdrop {
 position: fixed;

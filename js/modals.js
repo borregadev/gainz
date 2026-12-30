@@ -1,7 +1,7 @@
 // Modals, overlays, floating rest timer bar, and toast notifications.
 
 (function (Gainz) {
-  const { SVG_NS, ROMAN, STORAGE_KEY, ACTIVE_KEY, BUILT_IN_PLAN, EMPTY_STORE, EXERCISE_LIBRARY, el, ICONS, emptyExercise, emptyDay, toDateKey, formatDuration, formatUkDate, getWeightUnit, getExerciseHistory, classifyMuscleGroup, state, getSelectedDay, updateStore, showToast, render, unlockAudio, syncRestLoop, addRest, syncWakeLock, saveBuilder, deleteWorkoutLog, swapSessionExercise, signInWithGoogle, signOutUser, deleteCloudStore } = Gainz;
+  const { SVG_NS, ROMAN, STORAGE_KEY, ACTIVE_KEY, BUILT_IN_PLAN, EMPTY_STORE, EXERCISE_LIBRARY, el, ICONS, emptyExercise, emptyDay, toDateKey, formatDuration, formatUkDate, getWeightUnit, getExerciseHistory, classifyMuscleGroup, createExerciseIllustration, state, getSelectedDay, updateStore, showToast, render, unlockAudio, syncRestLoop, addRest, syncWakeLock, saveBuilder, deleteWorkoutLog, swapSessionExercise, signInWithGoogle, signOutUser, deleteCloudStore } = Gainz;
 
   function googleLogoSvg() {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -79,14 +79,17 @@
     
         const dayCardChildren = [el('div', { className: 'btn-row' }, titleRow)];
         curDay.exercises.forEach((ex, ei) => {
-          const exTop = [el('input', {
-            type: 'text',
-            className: 'field-input neu-card',
-            style: 'flex:1;padding:0.5rem 0.75rem;border-radius:0.5rem',
-            placeholder: `Exercise ${ei + 1}`,
-            value: ex.name,
-            onInput: (e) => { ex.name = e.target.value; },
-          })];
+          const exTop = [
+            createExerciseIllustration(ex.name, 'xs'),
+            el('input', {
+              type: 'text',
+              className: 'field-input neu-card',
+              style: 'flex:1;padding:0.5rem 0.75rem;border-radius:0.5rem',
+              placeholder: `Exercise ${ei + 1}`,
+              value: ex.name,
+              onInput: (e) => { ex.name = e.target.value; },
+            }),
+          ];
           if (curDay.exercises.length > 1) {
             exTop.push(el('button', {
               type: 'button',

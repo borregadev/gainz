@@ -1,7 +1,7 @@
 // Tab views and shared navigation chrome.
 
 (function (Gainz) {
-  const { SVG_NS, ROMAN, STORAGE_KEY, el, ICONS, toDateKey, formatDuration, formatShortTimer, formatUkDate, parseTopRepTarget, getLastExerciseRecord, getExercisePRs, getWeightUnit, getWeeklyMuscleSets, getWeeklyStreak, state, getSelectedDay, persistStore, setActiveWorkout, setMainTab, showToast, render, clearDayChecks, initiateStart, finishDay, fillSetsFromLast, toggleWarmupSet, addSessionSet, removeSessionSet, swapSessionExercise, getTimerSec, setField, adjustField, toggleSet, openBuilder, duplicatePlan, toggleLiveVoice, stopLiveVoice, toggleMuteLiveVoice, handleAiGenerate } = Gainz;
+  const { SVG_NS, ROMAN, STORAGE_KEY, GEMINI_VOICES, el, ICONS, toDateKey, formatDuration, formatShortTimer, formatUkDate, parseTopRepTarget, getLastExerciseRecord, getExercisePRs, getWeightUnit, getWeeklyMuscleSets, getWeeklyStreak, createExerciseIllustration, state, getSelectedDay, persistStore, updateStore, setActiveWorkout, setMainTab, showToast, render, clearDayChecks, initiateStart, finishDay, fillSetsFromLast, toggleWarmupSet, addSessionSet, removeSessionSet, swapSessionExercise, getTimerSec, setField, adjustField, toggleSet, openBuilder, duplicatePlan, getSelectedVoice, toggleLiveVoice, stopLiveVoice, toggleMuteLiveVoice, handleAiGenerate } = Gainz;
 
   let swipeStartX = null;
 
@@ -76,6 +76,74 @@
     });
     
     main.appendChild(el('div', { className: 'neu-card week-strip' }, [el('div', { className: 'week-grid' }, stripButtons)]));
+
+    // Post-workout recap card (if user just finished a session)
+    if (state.lastRecap) {
+      const r = state.lastRecap;
+      const deltaTxt = r.volumeDeltaPct == null
+        ? ''
+        : r.volumeDeltaPct >= 0
+          ? ` (+${r.volumeDeltaPct}% vs last)`
+          : ` (${r.volumeDeltaPct}% vs last)`;
+      const recapChildren = [
+        el('div', { className: 'top-bar-row' }, [
+          el('span', { className: 'recap-kicker', textContent: '✓ Workout Complete' }),
+          el('button', {
+            type: 'button',
+            className: 'recap-close-btn',
+            'aria-label': 'Dismiss recap',
+            textContent: '×',
+            onClick: () => { state.lastRecap = null; render(); },
+          }),
+        ]),
+        el('div', { style: 'font-size:1rem;font-weight:900;color:#fff', textContent: r.dayTitle }),
+        el('div', { className: 'ex-reps tabular-nums', style: 'font-size:0.8125rem', textContent: `${formatDuration(r.durationSec)} · ${r.setsCompleted} sets · ${r.sessionVolumeKg.toLocaleString()} ${r.unit}${deltaTxt}` }),
+      ];
+      if (r.newPRs?.length > 0) {
+        recapChildren.push(el('div', { className: 'recap-pr-row' },
+          r.newPRs.slice(0, 3).map((p) => el('span', { className: 'streak-pill tabular-nums', textContent: `PR: ${p.name} ${p.weight} ${r.unit}` }))
+        ));
+      }
+      main.appendChild(el('div', { className: 'neu-card recap-card stack-xs' }, recapChildren));
+    }
+
+    // Proactive Coach suggestion card (instant, local context-aware nudge)
+    const hasGeminiKey = !!(state.store.aiConfig?.apiKey || '').trim();
+    const muscles = getWeeklyMuscleSets(state.store.completedWorkoutLogs, monday);
+    const sortedMuscles = Object.entries(muscles).sort((a, b) => a[1] - b[1]);
+    let coachMsg = '';
+    if (state.activeWorkout) {
+      coachMsg = 'Workout active — tap the mic to log sets hands-free.';
+    } else if (sortedMuscles.length && sortedMuscles[0][1] === 0 && Object.values(muscles).some((v) => v > 0)) {
+      coachMsg = `${sortedMuscles[0][0]} has 0 sets this week — great muscle group to hit next.`;
+    } else {
+      const doneIds = new Set();
+      Object.entries(state.store.completedWorkoutLogs || {}).forEach(([dk, arr]) => {
+        const [y, m, dd] = dk.split('-').map(Number);
+        if (new Date(y, m - 1, dd) >= monday) (arr || []).forEach((l) => l.dayId && doneIds.add(l.dayId));
+      });
+      const nextDay = (allRoutines[0]?.days || []).find((d) => !doneIds.has(d.id));
+      coachMsg = nextDay ? `Up next this week: ${nextDay.title.split(':')[1]?.trim() || nextDay.title}.` : 'Weekly split complete — ask your coach for a recovery or bonus session.';
+    }
+    main.appendChild(el('div', { className: 'neu-card coach-banner' }, [
+      el('div', { className: 'coach-banner-left' }, [
+        el('div', { className: 'coach-banner-icon neu-inset' }, [ICONS.sparkles()]),
+        el('div', { style: 'min-width:0' }, [
+          el('div', { style: 'font-size:0.6875rem;font-weight:900;text-transform:uppercase;letter-spacing:0.05em;color:#ff66b2', textContent: 'AI Coach' }),
+          el('div', { className: 'coach-banner-text', textContent: coachMsg }),
+        ]),
+      ]),
+      el('button', {
+        type: 'button',
+        className: 'coach-banner-btn neu-btn',
+        textContent: hasGeminiKey && state.liveVoiceStatus !== 'idle' ? 'End' : 'Talk',
+        onClick: () => {
+          if (!hasGeminiKey) setMainTab('ai');
+          else toggleLiveVoice();
+        },
+      }),
+    ]));
+
     const totalPlansCount = allRoutines.length;
     const totalPlanDays = allRoutines.reduce((sum, p) => sum + (p.days?.length || 0), 0);
     main.appendChild(el('div', { className: 'plans-hero' }, [
@@ -254,8 +322,9 @@
       main.appendChild(el('button', { type: 'button', className: 'start-btn', onClick: () => initiateStart(selectedDay.id) }, [ICONS.play(), el('span', { textContent: 'Start Workout' })]));
     
       selectedDay.exercises.forEach((ex) => {
-        main.appendChild(el('div', { className: 'neu-card ex-preview-card' }, [
-          el('div', { style: 'min-width:0' }, [
+        main.appendChild(el('div', { className: 'neu-card ex-preview-card', style: 'align-items:center;gap:0.75rem' }, [
+          createExerciseIllustration(ex.name, 'sm'),
+          el('div', { style: 'min-width:0;flex:1' }, [
             el('h3', { className: 'ex-name', textContent: ex.name }),
             el('p', { className: 'ex-reps', textContent: `${ex.sets} sets × ${ex.reps} reps` }),
           ]),
@@ -417,8 +486,9 @@
       }
     
       const activeCardChildren = [
-        el('div', { className: 'active-ex-head' }, [
-          el('div', { style: 'min-width:0' }, [
+        el('div', { className: 'active-ex-head', style: 'align-items:center;gap:0.75rem' }, [
+          createExerciseIllustration(ex.name, 'lg'),
+          el('div', { style: 'min-width:0;flex:1' }, [
             el('h2', { className: 'active-ex-title', textContent: ex.name }),
             el('p', { className: 'ex-reps', textContent: `${ex.sets} sets × ${ex.reps} reps` }),
           ]),
@@ -948,8 +1018,8 @@
           : 'Tap to talk live with Gemini';
 
     const orbSub = inCall
-      ? 'Say “create a 4-day push pull legs plan” and it opens in Workouts.'
-      : 'Two-way real-time voice coaching with Gemini Live.';
+      ? 'Say “bye” or “that’s it” anytime to hang up.'
+      : 'Two-way speaker voice chat with Gemini Live.';
 
     const orbContent = vs === 'connecting'
       ? [el('span', { className: 'spinner', style: 'width:1.75rem;height:1.75rem;border-width:3px' })]
@@ -968,6 +1038,21 @@
         el('p', { className: 'ex-reps', style: 'font-size:0.75rem;margin-top:0.2rem', textContent: orbSub }),
       ]),
     ];
+
+    if (!inCall && hasKey) {
+      const activeVoice = getSelectedVoice();
+      voiceControls.push(el('div', { style: 'width:100%' }, [
+        el('div', { style: 'font-size:0.6875rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#9ca3af;margin-bottom:0.45rem;text-align:center', textContent: 'Voice' }),
+        el('div', { className: 'voice-grid' }, GEMINI_VOICES.map((v) => el('button', {
+          type: 'button',
+          className: `voice-pill${activeVoice === v.id ? ' active' : ' neu-inset neu-btn'}`,
+          onClick: () => updateStore({ aiConfig: { ...(state.store.aiConfig || {}), voice: v.id } }),
+        }, [
+          el('span', { className: 'voice-pill-name', textContent: v.label }),
+          el('span', { className: 'voice-pill-desc', textContent: v.desc }),
+        ]))),
+      ]));
+    }
 
     if (inCall) {
       voiceControls.push(el('div', { className: 'ai-voice-row', style: 'width:100%' }, [
@@ -1047,6 +1132,19 @@
   }
 
   function renderBottomNav(rootEl) {
+    // Floating hands-free mic button on active workout screen (when Gemini key is configured)
+    const hasGeminiKey = !!(state.store.aiConfig?.apiKey || '').trim();
+    if (state.mainTab === 'workout' && state.activeWorkout && hasGeminiKey && !state.isOffline) {
+      const vs = state.liveVoiceStatus || 'idle';
+      rootEl.appendChild(el('button', {
+        type: 'button',
+        className: `voice-fab ${vs}${state.rest.active ? ' above-rest' : ''}`,
+        'aria-label': vs === 'idle' ? 'Talk to AI coach' : 'End live voice call',
+        title: vs === 'idle' ? 'Hands-free AI Coach' : 'End Live Voice',
+        onClick: () => toggleLiveVoice(),
+      }, [vs === 'idle' ? ICONS.mic() : ICONS.stop()]));
+    }
+
     const navItems = [
       { id: 'plans', label: 'Workouts', icon: ICONS.dumbbell },
       { id: 'insights', label: 'Insights', icon: ICONS.trendUp },

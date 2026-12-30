@@ -49,6 +49,7 @@
     liveTranscript: [],
     aiMuted: false,
     aiError: '',
+    lastRecap: null,
     toast: '',
     calDate: new Date(),
     selectedCalDay: null,

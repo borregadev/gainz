@@ -1,5 +1,5 @@
 // Network first, cache as fallback: updates show up when online, the app still opens offline.
-const CACHE = 'gainz-v11';
+const CACHE = 'gainz-v14';
 const SHELL = [
   './',
   'index.html',
@@ -8,6 +8,7 @@ const SHELL = [
   'js/app.js',
   'js/data.js',
   'js/utils.js',
+  'js/illustrations.js',
   'js/state.js',
   'js/firebase.js',
   'js/timer.js',

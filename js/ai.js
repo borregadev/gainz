@@ -1,35 +1,96 @@
 // AI Coach: Gemini Live API (two-way real-time voice over WebSocket) + gemini-3.5-flash-lite text generation.
 
 (function (Gainz) {
-  const { AI_SYSTEM_PROMPT, state, showToast, render, openDraftInBuilder } = Gainz;
+  const {
+    AI_SYSTEM_PROMPT, GEMINI_VOICES,
+    getStartOfWeek, getWeightUnit, getAllWorkoutLogs, getExercisePRs, getLastExerciseRecord, getWeeklyMuscleSets, getWeeklyStreak,
+    state, getAllRoutines, getSelectedDay, updateStore, showToast, render,
+    startDay, finishDay, startRest, setField, toggleSet, toggleWarmupSet,
+    addSessionSet, removeSessionSet, swapSessionExercise, openDraftInBuilder,
+  } = Gainz;
 
   const LIVE_MODEL = 'models/gemini-live-1';
   const TEXT_MODEL = 'gemini-3.5-flash-lite';
   const TARGET_INPUT_RATE = 16000;
   const OUTPUT_SAMPLE_RATE = 24000;
 
-  const LIVE_SYSTEM_INSTRUCTION = `You are Gainz, a friendly, concise real-time voice workout coach inside the Gainz workout tracker app.
-Speak naturally and keep replies short (1 to 3 sentences) since the user is listening in real time.
-Help the user plan workouts, pick exercises, tweak sets/reps/rest, or stay motivated.
-Whenever the user asks you to create, build, or add a workout plan (or agrees to one you suggested), call the "create_workout_plan" tool with the complete structured plan so it opens immediately in the app for them to review and add to their Workouts tab.`;
+  const LIVE_SYSTEM_BASE = `You are Gainz, an AI-first hands-free workout coach inside the Gainz workout tracker app.
+Speak naturally and keep replies short (1 to 2 sentences) since the user is listening in real time at the gym.
+You have full access to the user's workout context below and tools to control the app directly:
+- Answer questions about their saved plans, PRs, muscle balance, last weights lifted, or what to train next.
+- Log sets hands-free with "log_set" when they say things like "log 80 for 8" or "done set 1 at 60 kilos for 10".
+- Control the active workout with "swap_exercise", "add_set", "remove_set", "start_rest", "next_exercise", "start_workout", and "finish_workout".
+- Create a new workout plan with "create_workout_plan", or modify an existing custom plan with "update_workout_plan".
+- Whenever the user says goodbye, "bye", "that's it", "that's all", "see you", or asks to hang up, say a quick 1-sentence goodbye and call "end_voice_call".`;
 
-  const CREATE_PLAN_TOOL = {
+  function buildCoachContext() {
+    const unit = getWeightUnit(state.store);
+    const now = new Date();
+    const monday = getStartOfWeek(now);
+    const routines = getAllRoutines();
+    const logs = getAllWorkoutLogs(state.store.completedWorkoutLogs);
+    const prs = getExercisePRs(state.store.completedWorkoutLogs).slice(0, 8);
+    const muscles = getWeeklyMuscleSets(state.store.completedWorkoutLogs, monday, now);
+    const goal = state.store.weeklyWorkoutGoal || Math.max(1, (routines[0]?.days || []).length);
+    const streak = getWeeklyStreak(state.store.completedWorkoutLogs, goal, now);
+
+    const lines = [
+      `User unit: ${unit}. Weekly goal: ${goal} workouts. Weekly streak: ${streak} weeks.`,
+      `Weekly working sets by muscle: ${Object.entries(muscles).map(([k, v]) => `${k}=${v}`).join(', ')}.`,
+      `Saved plans: ${routines.map((r) => `"${r.name}" (${r.isBuiltIn ? 'built-in' : 'custom'}, id=${r.id}): [${(r.days || []).map((d) => `${d.title} (${d.exercises.length} ex)`).join(' | ')}]`).join('; ')}.`,
+    ];
+
+    if (prs.length > 0) {
+      lines.push(`Top PRs: ${prs.map((p) => `${p.name} ${p.maxWeight}${unit}${p.maxWeightReps ? `x${p.maxWeightReps}` : ''}${p.est1RM ? ` (1RM ${p.est1RM}${unit})` : ''}`).join(', ')}.`);
+    }
+    if (logs.length > 0) {
+      lines.push(`Recent sessions: ${logs.slice(0, 3).map((l) => `${l.dateKey} ${l.dayTitle} (${l.setsCompleted} sets, ${Math.round(l.sessionVolumeKg || 0)}${unit})`).join('; ')}.`);
+    }
+
+    if (state.activeWorkout) {
+      const day = getSelectedDay();
+      const safeIdx = Math.min(state.currentExIdx, Math.max(0, (day.exercises?.length || 1) - 1));
+      const curEx = day.exercises?.[safeIdx];
+      lines.push(`ACTIVE WORKOUT: "${day.title}" (${safeIdx + 1}/${day.exercises.length}).`);
+      if (curEx) {
+        const setDesc = Array.from({ length: curEx.sets }).map((_, i) => {
+          const k = `${curEx.id}_set_${i}`;
+          const w = state.store.setWeights[k] || '?';
+          const r = state.store.setReps[k] || '?';
+          const d = state.store.completedSets[k] ? 'done' : 'todo';
+          const wu = state.activeWorkout.warmupKeys?.[k] ? ',W' : '';
+          return `S${i + 1}:${w}x${r}(${d}${wu})`;
+        }).join(' ');
+        const lastRec = getLastExerciseRecord(state.store.completedWorkoutLogs, curEx.id, curEx.name);
+        lines.push(`Current exercise: "${curEx.name}" (${curEx.sets}x${curEx.reps}) -> ${setDesc}.`);
+        if (lastRec) {
+          lines.push(`Last time (${lastRec.dateKey}): ${lastRec.sets.map((s) => `${s.weight}x${s.reps}`).join(', ')}.`);
+        }
+      }
+      lines.push(`All exercises today: ${(day.exercises || []).map((e, i) => `${i + 1}.${e.name}`).join(', ')}.`);
+    } else {
+      lines.push('No workout currently active.');
+    }
+
+    return lines.join('\n');
+  }
+
+  const LIVE_TOOLS = {
     functionDeclarations: [
       {
         name: 'create_workout_plan',
-        description: 'Create a structured workout plan and open it in the Gainz builder so the user can review and add it to the main Workouts tab.',
+        description: 'Create a new structured workout plan and open it in the Gainz builder for review.',
         parameters: {
           type: 'OBJECT',
           properties: {
-            name: { type: 'STRING', description: 'Short plan name, e.g. 4-Day Upper / Lower' },
-            tagline: { type: 'STRING', description: 'Short summary, e.g. Hypertrophy · Gym' },
+            name: { type: 'STRING' },
+            tagline: { type: 'STRING' },
             days: {
               type: 'ARRAY',
-              description: 'List of workout days (1 to 7 days)',
               items: {
                 type: 'OBJECT',
                 properties: {
-                  title: { type: 'STRING', description: 'e.g. Day 1: Push' },
+                  title: { type: 'STRING' },
                   exercises: {
                     type: 'ARRAY',
                     items: {
@@ -37,10 +98,10 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
                       properties: {
                         name: { type: 'STRING' },
                         sets: { type: 'INTEGER' },
-                        reps: { type: 'STRING', description: 'e.g. 8-12' },
-                        type: { type: 'STRING', description: 'Strength, Hypertrophy, or Endurance' },
-                        defaultTimerSec: { type: 'INTEGER', description: 'Rest timer in seconds' },
-                        note: { type: 'STRING', description: 'Brief form cue' },
+                        reps: { type: 'STRING' },
+                        type: { type: 'STRING' },
+                        defaultTimerSec: { type: 'INTEGER' },
+                        note: { type: 'STRING' },
                       },
                       required: ['name', 'sets', 'reps'],
                     },
@@ -53,6 +114,125 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
           required: ['name', 'days'],
         },
       },
+      {
+        name: 'update_workout_plan',
+        description: 'Update an existing custom workout plan (e.g. shorten a day or swap barbell exercises for dumbbells).',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            planId: { type: 'STRING', description: 'Exact id of the custom plan to update.' },
+            name: { type: 'STRING' },
+            tagline: { type: 'STRING' },
+            days: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  title: { type: 'STRING' },
+                  exercises: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        name: { type: 'STRING' },
+                        sets: { type: 'INTEGER' },
+                        reps: { type: 'STRING' },
+                        type: { type: 'STRING' },
+                        defaultTimerSec: { type: 'INTEGER' },
+                        note: { type: 'STRING' },
+                      },
+                      required: ['name', 'sets', 'reps'],
+                    },
+                  },
+                },
+                required: ['title', 'exercises'],
+              },
+            },
+          },
+          required: ['planId', 'days'],
+        },
+      },
+      {
+        name: 'log_set',
+        description: 'Log weight and reps for a set in the active workout, mark it complete, and start the rest timer.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            exerciseName: { type: 'STRING', description: 'Optional exercise name; defaults to current exercise.' },
+            setNumber: { type: 'INTEGER', description: 'Optional 1-based set number; defaults to next uncompleted set.' },
+            weight: { type: 'NUMBER', description: 'Weight lifted in user unit.' },
+            reps: { type: 'INTEGER', description: 'Reps completed.' },
+            warmup: { type: 'BOOLEAN', description: 'True if this is a warm-up set.' },
+          },
+          required: ['weight', 'reps'],
+        },
+      },
+      {
+        name: 'swap_exercise',
+        description: 'Swap the current (or indexed) exercise in the active workout for today only.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            newName: { type: 'STRING' },
+            exerciseNumber: { type: 'INTEGER', description: 'Optional 1-based exercise index.' },
+          },
+          required: ['newName'],
+        },
+      },
+      {
+        name: 'add_set',
+        description: 'Add an extra set to the current exercise in the active workout.',
+        parameters: { type: 'OBJECT', properties: {} },
+      },
+      {
+        name: 'remove_set',
+        description: 'Remove the last set from the current exercise in the active workout.',
+        parameters: { type: 'OBJECT', properties: {} },
+      },
+      {
+        name: 'start_rest',
+        description: 'Start the rest timer for a given number of seconds.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            seconds: { type: 'INTEGER' },
+            label: { type: 'STRING' },
+          },
+          required: ['seconds'],
+        },
+      },
+      {
+        name: 'next_exercise',
+        description: 'Move to next, previous, or a specific 1-based exercise number during the active workout.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            direction: { type: 'STRING', description: 'next or prev' },
+            exerciseNumber: { type: 'INTEGER', description: 'Optional 1-based exercise index.' },
+          },
+        },
+      },
+      {
+        name: 'start_workout',
+        description: 'Start a saved workout day by plan or day name.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            planName: { type: 'STRING' },
+            dayTitle: { type: 'STRING' },
+          },
+        },
+      },
+      {
+        name: 'finish_workout',
+        description: 'Finish the currently active workout and save the log.',
+        parameters: { type: 'OBJECT', properties: {} },
+      },
+      {
+        name: 'end_voice_call',
+        description: 'End the live voice call after saying a brief goodbye.',
+        parameters: { type: 'OBJECT', properties: {} },
+      },
     ],
   };
 
@@ -62,9 +242,70 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
   let inputSource = null;
   let inputProcessor = null;
   let outputAudioCtx = null;
+  let outputDestNode = null;
+  let outputAudioEl = null;
   let nextPlayTime = 0;
   let activeSources = [];
   let setupComplete = false;
+  let pendingHangup = false;
+  let hangupTimerId = null;
+
+  function getSelectedVoice() {
+    const saved = state.store.aiConfig?.voice;
+    if (saved && GEMINI_VOICES.some((v) => v.id === saved)) return saved;
+    return 'Kore';
+  }
+
+  function isGoodbyeTranscript(text) {
+    const cleaned = String(text || '').toLowerCase().replace(/[.,!?'"’]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return false;
+    return /\b(bye|goodbye|bye bye|see you|see ya|catch you later|that s it|thats it|that s all|thats all|hang up|end the call|end call|we re done|i m done|stop talking|disconnect)\b/.test(cleaned);
+  }
+
+  function scheduleAutoHangup(delayMs = 4500) {
+    pendingHangup = true;
+    if (hangupTimerId) clearTimeout(hangupTimerId);
+    hangupTimerId = setTimeout(() => {
+      hangupTimerId = null;
+      if (state.liveVoiceStatus !== 'idle') {
+        stopLiveVoice();
+        showToast('Call ended');
+      }
+    }, delayMs);
+  }
+
+  function ensureSpeakerOutput(sampleRate = OUTPUT_SAMPLE_RATE) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!outputAudioCtx) {
+      outputAudioCtx = new Ctx({ sampleRate });
+      // Route Web Audio through an <audio playsinline> element to encourage loudspeaker routing on mobile
+      if (typeof outputAudioCtx.createMediaStreamDestination === 'function' && typeof document !== 'undefined') {
+        try {
+          outputDestNode = outputAudioCtx.createMediaStreamDestination();
+          outputAudioEl = document.createElement('audio');
+          outputAudioEl.autoplay = true;
+          outputAudioEl.playsInline = true;
+          outputAudioEl.setAttribute('playsinline', '');
+          outputAudioEl.setAttribute('webkit-playsinline', '');
+          outputAudioEl.srcObject = outputDestNode.stream;
+          outputAudioEl.volume = 1.0;
+          outputAudioEl.style.display = 'none';
+          document.body?.appendChild?.(outputAudioEl);
+        } catch {
+          outputDestNode = null;
+          outputAudioEl = null;
+        }
+      }
+    }
+    if (outputAudioCtx.state === 'suspended') {
+      outputAudioCtx.resume().catch(() => {});
+    }
+    if (outputAudioEl) {
+      outputAudioEl.play?.().catch(() => {});
+    }
+    return outputAudioCtx;
+  }
 
   function makeExId(prefix, di, ei) {
     return `${prefix}_${Date.now()}_${di}_${ei}_${Math.random().toString(36).slice(2, 5)}`;
@@ -217,21 +458,15 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
   }
 
   function playPcm24Base64(base64, sampleRate = OUTPUT_SAMPLE_RATE) {
-    if (!outputAudioCtx) {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      outputAudioCtx = new Ctx({ sampleRate });
-    }
-    if (outputAudioCtx.state === 'suspended') {
-      outputAudioCtx.resume().catch(() => {});
-    }
+    const ctx = ensureSpeakerOutput(sampleRate);
+    if (!ctx) return;
 
     const binary = atob(base64);
     const byteLen = binary.length;
     const sampleCount = Math.floor(byteLen / 2);
     if (!sampleCount) return;
 
-    const audioBuffer = outputAudioCtx.createBuffer(1, sampleCount, sampleRate);
+    const audioBuffer = ctx.createBuffer(1, sampleCount, sampleRate);
     const channelData = audioBuffer.getChannelData(0);
     for (let i = 0; i < sampleCount; i++) {
       const lo = binary.charCodeAt(i * 2);
@@ -241,19 +476,28 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
       channelData[i] = val / 32768;
     }
 
-    const source = outputAudioCtx.createBufferSource();
+    const source = ctx.createBufferSource();
     source.buffer = audioBuffer;
-    source.connect(outputAudioCtx.destination);
-    const now = outputAudioCtx.currentTime;
+    source.connect(outputDestNode || ctx.destination);
+    const now = ctx.currentTime;
     if (nextPlayTime < now) nextPlayTime = now + 0.03;
     source.start(nextPlayTime);
     nextPlayTime += audioBuffer.duration;
     activeSources.push(source);
     source.onended = () => {
       activeSources = activeSources.filter((s) => s !== source);
-      if (activeSources.length === 0 && state.liveVoiceStatus === 'speaking') {
-        state.liveVoiceStatus = 'listening';
-        render();
+      if (activeSources.length === 0) {
+        if (pendingHangup) {
+          if (hangupTimerId) clearTimeout(hangupTimerId);
+          hangupTimerId = null;
+          stopLiveVoice();
+          showToast('Call ended');
+          return;
+        }
+        if (state.liveVoiceStatus === 'speaking') {
+          state.liveVoiceStatus = 'listening';
+          render();
+        }
       }
     };
 
@@ -263,28 +507,132 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
     }
   }
 
+  function executeToolCall(name, args = {}) {
+    if (name === 'create_workout_plan') {
+      const plan = normalizePlan(args, 'Gemini Voice Plan');
+      openDraftInBuilder(plan);
+      showToast(`Drafted “${plan.name}”`);
+      return { ok: true, planName: plan.name, daysCount: plan.days.length };
+    }
+
+    if (name === 'update_workout_plan') {
+      const target = (state.store.customRoutines || []).find((r) => r.id === args.planId);
+      if (!target) return { ok: false, error: 'Custom plan not found (built-in plan cannot be overwritten).' };
+      const normalized = normalizePlan({ name: args.name || target.name, tagline: args.tagline || target.tagline, days: args.days }, target.name);
+      const updated = { ...normalized, id: target.id, isBuiltIn: false };
+      const nextRoutines = state.store.customRoutines.map((r) => (r.id === target.id ? updated : r));
+      updateStore({ customRoutines: nextRoutines });
+      showToast(`Updated “${updated.name}”`);
+      return { ok: true, planName: updated.name, daysCount: updated.days.length };
+    }
+
+    if (name === 'log_set') {
+      if (!state.activeWorkout) return { ok: false, error: 'No active workout running.' };
+      const day = getSelectedDay();
+      let exIdx = Math.min(state.currentExIdx, Math.max(0, day.exercises.length - 1));
+      if (args.exerciseName) {
+        const q = String(args.exerciseName).toLowerCase();
+        const found = day.exercises.findIndex((e) => e.name.toLowerCase().includes(q));
+        if (found !== -1) {
+          exIdx = found;
+          state.currentExIdx = found;
+        }
+      }
+      const ex = day.exercises[exIdx];
+      if (!ex) return { ok: false, error: 'Exercise not found.' };
+      let setIdx = -1;
+      if (Number.isInteger(args.setNumber) && args.setNumber >= 1 && args.setNumber <= ex.sets) {
+        setIdx = args.setNumber - 1;
+      } else {
+        setIdx = Array.from({ length: ex.sets }).findIndex((_, i) => !state.store.completedSets[`${ex.id}_set_${i}`]);
+        if (setIdx === -1) setIdx = ex.sets - 1;
+      }
+      const key = `${ex.id}_set_${setIdx}`;
+      if (args.weight != null) setField('setWeights', key, String(args.weight));
+      if (args.reps != null) setField('setReps', key, String(Math.round(Number(args.reps))));
+      if (args.warmup && !state.activeWorkout.warmupKeys?.[key]) toggleWarmupSet(ex, setIdx);
+      if (!state.store.completedSets[key]) toggleSet(ex, setIdx);
+      showToast(`Logged ${ex.name} S${setIdx + 1}: ${args.weight}×${args.reps}`);
+      return { ok: true, exercise: ex.name, setNumber: setIdx + 1, weight: args.weight, reps: args.reps };
+    }
+
+    if (name === 'swap_exercise') {
+      if (!state.activeWorkout) return { ok: false, error: 'No active workout running.' };
+      const idx = Number.isInteger(args.exerciseNumber) ? args.exerciseNumber - 1 : state.currentExIdx;
+      swapSessionExercise(idx, args.newName);
+      return { ok: true, swappedTo: args.newName };
+    }
+
+    if (name === 'add_set') {
+      if (!state.activeWorkout) return { ok: false, error: 'No active workout running.' };
+      addSessionSet(state.currentExIdx);
+      return { ok: true, sets: getSelectedDay().exercises[state.currentExIdx]?.sets };
+    }
+
+    if (name === 'remove_set') {
+      if (!state.activeWorkout) return { ok: false, error: 'No active workout running.' };
+      removeSessionSet(state.currentExIdx);
+      return { ok: true, sets: getSelectedDay().exercises[state.currentExIdx]?.sets };
+    }
+
+    if (name === 'start_rest') {
+      const sec = Math.max(5, Math.min(600, parseInt(args.seconds, 10) || 90));
+      startRest(args.label || 'Rest', sec);
+      return { ok: true, seconds: sec };
+    }
+
+    if (name === 'next_exercise') {
+      if (!state.activeWorkout) return { ok: false, error: 'No active workout running.' };
+      const total = getSelectedDay().exercises.length;
+      if (Number.isInteger(args.exerciseNumber)) {
+        state.currentExIdx = Math.max(0, Math.min(total - 1, args.exerciseNumber - 1));
+      } else if (args.direction === 'prev') {
+        state.currentExIdx = Math.max(0, state.currentExIdx - 1);
+      } else {
+        state.currentExIdx = Math.min(total - 1, state.currentExIdx + 1);
+      }
+      render();
+      return { ok: true, currentExercise: getSelectedDay().exercises[state.currentExIdx]?.name };
+    }
+
+    if (name === 'start_workout') {
+      const routines = getAllRoutines();
+      let plan = routines.find((r) => args.planName && r.name.toLowerCase().includes(String(args.planName).toLowerCase())) || routines[0];
+      let day = (plan?.days || []).find((d) => args.dayTitle && d.title.toLowerCase().includes(String(args.dayTitle).toLowerCase())) || plan?.days?.[0];
+      if (!day) return { ok: false, error: 'No matching workout day found.' };
+      state.selectedRoutineId = plan.id;
+      state.mainTab = 'workout';
+      state.lastWorkoutView = 'workout';
+      startDay(day.id);
+      return { ok: true, planName: plan.name, dayTitle: day.title };
+    }
+
+    if (name === 'finish_workout') {
+      if (!state.activeWorkout) return { ok: false, error: 'No active workout running.' };
+      const dayTitle = getSelectedDay().title;
+      finishDay(state.activeWorkout.dayId);
+      state.mainTab = 'plans';
+      state.lastWorkoutView = 'plans';
+      render();
+      return { ok: true, finished: dayTitle, recap: state.lastRecap };
+    }
+
+    if (name === 'end_voice_call') {
+      scheduleAutoHangup(activeSources.length > 0 ? 4500 : 1200);
+      return { ok: true, status: 'ending_call' };
+    }
+
+    return { ok: false, error: 'Unknown tool' };
+  }
+
   function handleToolCalls(toolCall) {
     const calls = Array.isArray(toolCall?.functionCalls) ? toolCall.functionCalls : [];
     const responses = calls.map((call) => {
-      if (call.name === 'create_workout_plan') {
-        try {
-          const plan = normalizePlan(call.args, 'Gemini Voice Plan');
-          openDraftInBuilder(plan);
-          showToast(`Drafted “${plan.name}”`);
-          return {
-            id: call.id,
-            name: call.name,
-            response: { ok: true, planName: plan.name, daysCount: plan.days.length },
-          };
-        } catch (err) {
-          return {
-            id: call.id,
-            name: call.name,
-            response: { ok: false, error: err?.message || 'Could not create plan.' },
-          };
-        }
+      try {
+        return { id: call.id, name: call.name, response: executeToolCall(call.name, call.args || {}) };
+      } catch (err) {
+        return { id: call.id, name: call.name, response: { ok: false, error: err?.message || 'Tool failed.' } };
       }
-      return { id: call.id, name: call.name, response: { ok: false, error: 'Unknown tool' } };
     });
 
     if (ws && ws.readyState === WebSocket.OPEN && responses.length > 0) {
@@ -335,6 +683,9 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
 
     if (sc.inputTranscription?.text) {
       pushTranscript('user', sc.inputTranscription.text);
+      if (isGoodbyeTranscript(sc.inputTranscription.text)) {
+        scheduleAutoHangup(4500);
+      }
     }
     if (sc.outputTranscription?.text) {
       pushTranscript('model', sc.outputTranscription.text);
@@ -351,14 +702,28 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
       }
     });
 
-    if (sc.turnComplete && activeSources.length === 0 && state.liveVoiceStatus === 'speaking') {
-      state.liveVoiceStatus = 'listening';
-      render();
+    if (sc.turnComplete && activeSources.length === 0) {
+      if (pendingHangup) {
+        if (hangupTimerId) clearTimeout(hangupTimerId);
+        hangupTimerId = null;
+        stopLiveVoice();
+        showToast('Call ended');
+        return;
+      }
+      if (state.liveVoiceStatus === 'speaking') {
+        state.liveVoiceStatus = 'listening';
+        render();
+      }
     }
   }
 
   function stopLiveVoice(silent = false) {
     setupComplete = false;
+    pendingHangup = false;
+    if (hangupTimerId) {
+      clearTimeout(hangupTimerId);
+      hangupTimerId = null;
+    }
     clearAudioPlayback();
 
     if (inputProcessor) {
@@ -382,6 +747,14 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
       ws = null;
       try { closing.close(); } catch {}
     }
+
+    // Release iOS telephony/play-and-record routing back to normal speaker playback
+    try {
+      if (navigator?.audioSession) {
+        navigator.audioSession.type = 'playback';
+        navigator.audioSession.type = 'auto';
+      }
+    } catch {}
 
     state.liveVoiceStatus = 'idle';
     state.aiMuted = false;
@@ -414,14 +787,16 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
     render();
 
     try {
-      // Unlock audio output immediately inside user gesture
+      // Set playback first on iOS Safari 17+ to avoid forcing earpiece/phone call routing
+      try {
+        if (navigator?.audioSession) {
+          navigator.audioSession.type = 'playback';
+        }
+      } catch {}
+
+      // Unlock speaker audio output immediately inside user gesture
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!outputAudioCtx && Ctx) {
-        outputAudioCtx = new Ctx({ sampleRate: OUTPUT_SAMPLE_RATE });
-      }
-      if (outputAudioCtx?.state === 'suspended') {
-        await outputAudioCtx.resume().catch(() => {});
-      }
+      ensureSpeakerOutput(OUTPUT_SAMPLE_RATE);
 
       micStream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -431,6 +806,23 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
         },
       });
 
+      // Switch to play-and-record after mic stream is granted so iOS keeps proper speaker routing
+      try {
+        if (navigator?.audioSession) {
+          navigator.audioSession.type = 'play-and-record';
+        }
+      } catch {}
+
+      // Re-bind speaker <audio> stream after getUserMedia in case mobile Safari reset the route
+      if (outputAudioEl && outputDestNode) {
+        try {
+          outputAudioEl.srcObject = null;
+          outputAudioEl.srcObject = outputDestNode.stream;
+          outputAudioEl.play?.().catch(() => {});
+        } catch {}
+      }
+
+      const selectedVoice = getSelectedVoice();
       const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
       const socket = new WebSocket(wsUrl);
       ws = socket;
@@ -444,14 +836,14 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
               responseModalities: ['AUDIO'],
               speechConfig: {
                 voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: 'Kore' },
+                  prebuiltVoiceConfig: { voiceName: selectedVoice },
                 },
               },
             },
             systemInstruction: {
-              parts: [{ text: LIVE_SYSTEM_INSTRUCTION }],
+              parts: [{ text: `${LIVE_SYSTEM_BASE}\n\nCURRENT USER CONTEXT:\n${buildCoachContext()}` }],
             },
-            tools: [CREATE_PLAN_TOOL],
+            tools: [LIVE_TOOLS],
             inputAudioTranscription: {},
             outputAudioTranscription: {},
           },
@@ -524,7 +916,7 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: AI_SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: `${AI_SYSTEM_PROMPT}\n\nUSER CONTEXT:\n${buildCoachContext()}` }] },
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
@@ -579,6 +971,10 @@ Whenever the user asks you to create, build, or add a workout plan (or agrees to
     normalizePlan,
     extractJsonObject,
     floatToPcm16Base64,
+    buildCoachContext,
+    executeToolCall,
+    getSelectedVoice,
+    isGoodbyeTranscript,
     startLiveVoice,
     stopLiveVoice,
     toggleLiveVoice,
