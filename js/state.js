@@ -57,6 +57,7 @@
     logToDelete: null,
     showAllPRs: false,
     chartExerciseName: null,
+    demoExerciseName: null,
     swapTargetExIdx: null,
     swapDraftName: '',
     wakeLockActive: false,

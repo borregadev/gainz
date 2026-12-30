@@ -323,7 +323,7 @@
     
       selectedDay.exercises.forEach((ex) => {
         main.appendChild(el('div', { className: 'neu-card ex-preview-card', style: 'align-items:center;gap:0.75rem' }, [
-          createExerciseIllustration(ex.name, 'sm'),
+          createExerciseIllustration(ex.name, 'sm', { clickable: true }),
           el('div', { style: 'min-width:0;flex:1' }, [
             el('h3', { className: 'ex-name', textContent: ex.name }),
             el('p', { className: 'ex-reps', textContent: `${ex.sets} sets × ${ex.reps} reps` }),
@@ -487,7 +487,7 @@
     
       const activeCardChildren = [
         el('div', { className: 'active-ex-head', style: 'align-items:center;gap:0.75rem' }, [
-          createExerciseIllustration(ex.name, 'lg'),
+          createExerciseIllustration(ex.name, 'lg', { clickable: true }),
           el('div', { style: 'min-width:0;flex:1' }, [
             el('h2', { className: 'active-ex-title', textContent: ex.name }),
             el('p', { className: 'ex-reps', textContent: `${ex.sets} sets × ${ex.reps} reps` }),

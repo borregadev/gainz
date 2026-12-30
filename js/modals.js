@@ -1,7 +1,7 @@
 // Modals, overlays, floating rest timer bar, and toast notifications.
 
 (function (Gainz) {
-  const { SVG_NS, ROMAN, STORAGE_KEY, ACTIVE_KEY, BUILT_IN_PLAN, EMPTY_STORE, EXERCISE_LIBRARY, el, ICONS, emptyExercise, emptyDay, toDateKey, formatDuration, formatUkDate, getWeightUnit, getExerciseHistory, classifyMuscleGroup, createExerciseIllustration, state, getSelectedDay, updateStore, showToast, render, unlockAudio, syncRestLoop, addRest, syncWakeLock, saveBuilder, deleteWorkoutLog, swapSessionExercise, signInWithGoogle, signOutUser, deleteCloudStore } = Gainz;
+  const { SVG_NS, ROMAN, STORAGE_KEY, ACTIVE_KEY, BUILT_IN_PLAN, EMPTY_STORE, EXERCISE_LIBRARY, el, ICONS, emptyExercise, emptyDay, toDateKey, formatDuration, formatUkDate, getWeightUnit, getExerciseHistory, classifyMuscleGroup, createExerciseIllustration, findExercisePhotoInfo, state, getSelectedDay, updateStore, showToast, render, unlockAudio, syncRestLoop, addRest, syncWakeLock, saveBuilder, deleteWorkoutLog, swapSessionExercise, signInWithGoogle, signOutUser, deleteCloudStore } = Gainz;
 
   function googleLogoSvg() {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -743,6 +743,56 @@
     ]));
   }
 
+  function renderExerciseDemoModal(rootEl) {
+    if (!state.demoExerciseName) return;
+    const exName = state.demoExerciseName;
+    const info = findExercisePhotoInfo(exName);
+    const body = [];
+
+    if (info?.images?.length) {
+      const labels = ['Start', 'Finish'];
+      const photosGrid = el('div', { className: 'demo-photos-grid' }, info.images.slice(0, 2).map((url, idx) => {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = `${info.name} — ${labels[idx] || `Step ${idx + 1}`}`;
+        img.className = 'demo-photo-img';
+        return el('div', { className: 'demo-photo-card neu-inset' }, [
+          img,
+          el('span', { className: 'demo-photo-label', textContent: labels[idx] || `Step ${idx + 1}` }),
+        ]);
+      }));
+      body.push(photosGrid);
+      if (info.primaryMuscles?.length) {
+        body.push(el('div', { className: 'recap-pr-row' },
+          info.primaryMuscles.map((m) => el('span', { className: 'days-pill pink', style: 'text-transform:capitalize', textContent: m }))
+        ));
+      }
+      if (info.instructions?.length) {
+        body.push(el('div', { className: 'stack-xs demo-steps-box neu-inset' },
+          info.instructions.map((step, i) => el('div', { className: 'demo-step', textContent: `${i + 1}. ${step}` }))
+        ));
+      }
+    } else {
+      body.push(el('p', { className: 'ex-reps', style: 'text-align:center;padding:1rem 0', textContent: 'No demo photo available offline for this exercise.' }));
+    }
+
+    rootEl.appendChild(el('div', { className: 'modal-backdrop' }, [
+      el('div', { className: 'neu-card modal-card stack-md' }, [
+        el('div', { className: 'top-bar-row' }, [
+          el('div', { style: 'min-width:0' }, [
+            el('h3', { style: 'margin:0;font-size:1.0625rem;font-weight:900;color:#fff;overflow-wrap:anywhere', textContent: exName }),
+            info?.name && info.name.toLowerCase() !== exName.toLowerCase()
+              ? el('p', { className: 'ex-reps', style: 'font-size:0.75rem', textContent: `Matched: ${info.name}` })
+              : null,
+          ]),
+          el('button', { type: 'button', className: 'icon-btn-sq neu-btn', 'aria-label': 'Close demo', onClick: () => { state.demoExerciseName = null; render(); } }, [ICONS.close()]),
+        ]),
+        ...body,
+        el('button', { type: 'button', className: 'btn-primary pink-grad', style: 'width:100%', textContent: 'Done', onClick: () => { state.demoExerciseName = null; render(); } }),
+      ]),
+    ]));
+  }
+
   function renderToast(rootEl) {
     if (state.toast) {
       rootEl.appendChild(el('div', { className: `toast-pill${state.rest.active ? ' above-rest' : ''}` }, [
@@ -752,5 +802,5 @@
     }
   }
 
-  Object.assign(Gainz, { renderBuilderModal, renderSettingsModal, renderConfirmModals, renderProgressChartModal, renderSwapExerciseModal, renderRestBar, renderToast });
+  Object.assign(Gainz, { renderBuilderModal, renderSettingsModal, renderConfirmModals, renderProgressChartModal, renderSwapExerciseModal, renderExerciseDemoModal, renderRestBar, renderToast });
 })(window.Gainz = window.Gainz || {});

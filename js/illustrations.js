@@ -1,7 +1,11 @@
-// Clean, offline-ready inline SVG movement illustrations for exercises.
+// Real exercise demo photos from free-exercise-db (jsDelivr CDN) with offline SVG fallback.
 
 (function (Gainz) {
-  const { SVG_NS } = Gainz;
+  const { SVG_NS, state, render } = Gainz;
+
+  const DB_INDEX_URL = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/dist/exercises.json';
+  const IMG_BASE_URL = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/';
+  const DB_CACHE_KEY = 'gainz_exercise_db_v1';
 
   const MOVEMENT_LABELS = {
     press: 'Press',
@@ -17,6 +21,173 @@
     core: 'Core',
     general: 'Lift',
   };
+
+  let dbEntries = null;
+  let dbLoading = false;
+  let matchCache = new Map();
+
+  function loadCachedDb() {
+    if (dbEntries) return dbEntries;
+    try {
+      const raw = localStorage.getItem(DB_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 50) {
+          dbEntries = parsed;
+          return dbEntries;
+        }
+      }
+    } catch {}
+    return null;
+  }
+
+  function trimEntry(item) {
+    return {
+      n: String(item.name || ''),
+      k: normalizeText(item.name || ''),
+      t: tokenize(item.name || ''),
+      i: Array.isArray(item.images) ? item.images.slice(0, 2) : [],
+      m: Array.isArray(item.primaryMuscles) ? item.primaryMuscles.slice(0, 2) : [],
+      s: Array.isArray(item.instructions) ? item.instructions.slice(0, 5) : [],
+    };
+  }
+
+  function ensureExerciseDbLoaded() {
+    if (loadCachedDb() || dbLoading) return;
+    if (typeof fetch !== 'function') return;
+    if (state.isOffline) return;
+
+    dbLoading = true;
+    fetch(DB_INDEX_URL)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((list) => {
+        if (!Array.isArray(list)) return;
+        dbEntries = list
+          .filter((item) => item && item.name && Array.isArray(item.images) && item.images.length > 0)
+          .map(trimEntry);
+        matchCache.clear();
+        try {
+          localStorage.setItem(DB_CACHE_KEY, JSON.stringify(dbEntries));
+        } catch {}
+        render();
+      })
+      .catch((err) => {
+        console.warn('Could not load exercise photo DB:', err);
+      })
+      .finally(() => {
+        dbLoading = false;
+      });
+  }
+
+  function normalizeText(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\bdb\b/g, 'dumbbell')
+      .replace(/\bbb\b/g, 'barbell')
+      .replace(/\brdl(?:s)?\b/g, 'romanian deadlift')
+      .replace(/\bohp\b/g, 'overhead press')
+      .replace(/\bez[- ]bar\b/g, 'ez barbell')
+      .replace(/\bweighted\b/g, ' ')
+      .replace(/\bheavy\b/g, ' ')
+      .replace(/\bslow tempo\b/g, ' ')
+      .replace(/\btempo\b/g, ' ')
+      .replace(/\bpush[- ]?ups?\b/g, 'pushup')
+      .replace(/\bpull[- ]?ups?\b/g, 'pullup')
+      .replace(/\bchin[- ]?ups?\b/g, 'chinup')
+      .replace(/\bbicep(s)?\b/g, 'bicep')
+      .replace(/\btricep(s)?\b/g, 'triceps')
+      .replace(/\babs\b/g, 'ab')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  const STOP_WORDS = new Set(['with', 'and', 'the', 'for', 'on', 'to', 'of', 'in', 'or', 'at', 'by', 'from', 'a', 'an']);
+  const EQUIP_WORDS = new Set(['barbell', 'dumbbell', 'cable', 'machine', 'kettlebell', 'band', 'smith', 'bodyweight', 'ez']);
+
+  function singularize(word) {
+    if (word.length > 4 && word.endsWith('es') && /(ches|shes|sses|xes)$/.test(word)) return word.slice(0, -2);
+    if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss') && word !== 'triceps' && word !== 'press') return word.slice(0, -1);
+    return word;
+  }
+
+  function tokenize(str) {
+    const norm = normalizeText(str);
+    if (!norm) return [];
+    return norm
+      .split(' ')
+      .map(singularize)
+      .filter((w) => w.length > 1 && !STOP_WORDS.has(w));
+  }
+
+  function scoreCandidate(queryNorm, queryTokens, entry) {
+    if (!entry.k || !entry.t?.length) return 0;
+    if (entry.k === queryNorm) return 1000;
+    if (entry.k.includes(queryNorm) && queryNorm.length >= 6) return 260 - (entry.k.length - queryNorm.length) * 0.5;
+    if (queryNorm.includes(entry.k) && entry.k.length >= 6) return 210 - (queryNorm.length - entry.k.length) * 0.5;
+
+    const entrySet = new Set(entry.t);
+    let overlap = 0;
+    let equipBonus = 0;
+    queryTokens.forEach((tok) => {
+      if (entrySet.has(tok)) {
+        overlap++;
+        if (EQUIP_WORDS.has(tok)) equipBonus += 0.35;
+      }
+    });
+    if (!overlap) return 0;
+
+    const precision = overlap / entry.t.length;
+    const recall = overlap / queryTokens.length;
+    if (recall < 0.5 && overlap < 2) return 0;
+    return overlap * 20 + precision * 30 + recall * 40 + equipBonus * 10;
+  }
+
+  function findExercisePhotoInfo(rawName) {
+    const list = loadCachedDb();
+    if (!list || !rawName) return null;
+    const cacheKey = String(rawName).trim().toLowerCase();
+    if (matchCache.has(cacheKey)) return matchCache.get(cacheKey);
+
+    // Split composite names like "Flat Barbell or DB Press" into candidates
+    const parts = String(rawName)
+      .split(/\s+(?:or|\/|\+)\s+/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const candidates = [String(rawName).trim(), ...parts];
+
+    let bestEntry = null;
+    let bestScore = 0;
+
+    for (const cand of candidates) {
+      const qNorm = normalizeText(cand);
+      const qTokens = tokenize(cand);
+      if (!qTokens.length) continue;
+
+      for (const entry of list) {
+        const sc = scoreCandidate(qNorm, qTokens, entry);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestEntry = entry;
+        }
+      }
+    }
+
+    const result = bestEntry && bestScore >= 42
+      ? {
+          name: bestEntry.n,
+          images: (bestEntry.i || []).map((rel) => `${IMG_BASE_URL}${rel}`),
+          primaryMuscles: bestEntry.m || [],
+          instructions: bestEntry.s || [],
+        }
+      : null;
+    matchCache.set(cacheKey, result);
+    return result;
+  }
 
   function getExerciseIllustrationKey(name) {
     const s = String(name || '').toLowerCase();
@@ -35,7 +206,7 @@
     return 'general';
   }
 
-  // Minimal 64x48 vector scenes: muted body (#e5e7eb) + pink equipment/focus (#ff2e93)
+  // Fallback minimal 64x48 vector scenes (shown offline or if no photo match)
   const SCENES = {
     press: [
       { tag: 'rect', x: 10, y: 31, width: 44, height: 4, rx: 2, fill: '#4b5563' },
@@ -143,7 +314,7 @@
     ],
   };
 
-  function createExerciseIllustration(name, size = 'sm') {
+  function makeFallbackSvg(name) {
     const key = getExerciseIllustrationKey(name);
     const shapes = SCENES[key] || SCENES.general;
     const svg = document.createElementNS(SVG_NS, 'svg');
@@ -157,13 +328,56 @@
       });
       svg.appendChild(node);
     });
+    return svg;
+  }
 
-    const wrap = document.createElement('div');
-    wrap.className = `ex-illus neu-inset ex-illus-${size}`;
-    wrap.title = MOVEMENT_LABELS[key] || 'Exercise';
-    wrap.appendChild(svg);
+  function createExerciseIllustration(name, size = 'sm', opts = {}) {
+    const key = getExerciseIllustrationKey(name);
+    const photoInfo = !state.isOffline ? findExercisePhotoInfo(name) : null;
+    const wrap = document.createElement(opts.clickable && photoInfo ? 'button' : 'div');
+    if (wrap.tagName === 'BUTTON') {
+      wrap.type = 'button';
+      wrap.setAttribute('aria-label', `View ${name} demo photos`);
+      wrap.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.demoExerciseName = name;
+        render();
+      });
+    }
+    wrap.className = `ex-illus neu-inset ex-illus-${size}${photoInfo ? ' has-photo' : ''}${opts.clickable && photoInfo ? ' clickable' : ''}`;
+    wrap.title = photoInfo ? `Tap to view ${photoInfo.name} demo` : (MOVEMENT_LABELS[key] || 'Exercise');
+
+    if (photoInfo?.images?.[0]) {
+      const img = document.createElement('img');
+      img.src = photoInfo.images[0];
+      img.alt = photoInfo.name || name;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.className = 'ex-illus-img';
+      img.addEventListener('error', () => {
+        wrap.innerHTML = '';
+        wrap.className = `ex-illus neu-inset ex-illus-${size}`;
+        wrap.appendChild(makeFallbackSvg(name));
+      });
+      wrap.appendChild(img);
+    } else {
+      wrap.appendChild(makeFallbackSvg(name));
+    }
     return wrap;
   }
 
-  Object.assign(Gainz, { getExerciseIllustrationKey, createExerciseIllustration });
+  // Expose helper to seed/mock DB in tests cleanly
+  function setExerciseDbForTest(list) {
+    dbEntries = Array.isArray(list) ? list.map(trimEntry) : null;
+    matchCache.clear();
+  }
+
+  Object.assign(Gainz, {
+    ensureExerciseDbLoaded,
+    findExercisePhotoInfo,
+    getExerciseIllustrationKey,
+    createExerciseIllustration,
+    makeFallbackSvg,
+    setExerciseDbForTest,
+  });
 })(window.Gainz = window.Gainz || {});

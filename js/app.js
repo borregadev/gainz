@@ -1,7 +1,7 @@
 // App entry point: wires rendering, live timers, global events, and service worker.
 
 (function (Gainz) {
-  const { el, toDateKey, formatDuration, getStartOfWeek, state, getAllRoutines, getActiveRoutine, getSelectedDay, setRenderer, initFirebase, syncWakeLock, renderHeader, renderPlansView, renderDaysView, renderWorkoutView, renderInsightsView, renderCalendarView, renderAiView, renderBottomNav, renderBuilderModal, renderSettingsModal, renderConfirmModals, renderProgressChartModal, renderSwapExerciseModal, renderRestBar, renderToast } = Gainz;
+  const { el, toDateKey, formatDuration, getStartOfWeek, state, getAllRoutines, getActiveRoutine, getSelectedDay, setRenderer, initFirebase, ensureExerciseDbLoaded, syncWakeLock, renderHeader, renderPlansView, renderDaysView, renderWorkoutView, renderInsightsView, renderCalendarView, renderAiView, renderBottomNav, renderBuilderModal, renderSettingsModal, renderConfirmModals, renderProgressChartModal, renderSwapExerciseModal, renderExerciseDemoModal, renderRestBar, renderToast } = Gainz;
 
   const rootEl = document.getElementById('app');
 
@@ -69,6 +69,7 @@
     renderConfirmModals(rootEl);
     renderProgressChartModal(rootEl);
     renderSwapExerciseModal(rootEl);
+    renderExerciseDemoModal(rootEl);
     renderRestBar(rootEl);
     renderToast(rootEl);
     renderBottomNav(rootEl);
@@ -108,4 +109,5 @@
 
   render();
   if (typeof initFirebase === 'function') initFirebase();
+  if (typeof ensureExerciseDbLoaded === 'function') ensureExerciseDbLoaded();
 })(window.Gainz = window.Gainz || {});
